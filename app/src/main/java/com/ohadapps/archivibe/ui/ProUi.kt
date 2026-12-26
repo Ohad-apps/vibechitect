@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -94,9 +95,7 @@ fun RadialMenu(
     val density = LocalDensity.current
     val radiusPx = with(density) { 118.dp.toPx() }
     var flick by remember { mutableStateOf<Offset?>(null) }
-    Box(
-        Modifier.fillMaxWidth().height(0.dp)
-    ) {
+    Box(Modifier.fillMaxSize()) {
         // Flick capture layer around the menu.
         Box(
             Modifier.offset {
@@ -302,6 +301,21 @@ fun SheetDialog(
                         Size(X(400.0), Y(277.0)), style = Stroke(1.6f))
                     drawLine(Color(0xFF94A3B8), Offset(X(302.0), Y(10.0)),
                         Offset(X(302.0), Y(287.0)), 1f)
+                    val bounds = com.ohadapps.vibechitect.core
+                        .planBounds(project, project.activeFloorId)
+                    if (bounds != null) {
+                        for (g in project.gridAxes) {
+                            if (g.vertical) {
+                                drawLine(Color(0xFF94A3B8),
+                                    Offset(px(g.positionM), py(bounds[1] - 0.9)),
+                                    Offset(px(g.positionM), py(bounds[3] + 0.9)), 0.8f)
+                            } else {
+                                drawLine(Color(0xFF94A3B8),
+                                    Offset(px(bounds[0] - 0.9), py(g.positionM)),
+                                    Offset(px(bounds[2] + 0.9), py(g.positionM)), 0.8f)
+                            }
+                        }
+                    }
                     for (room in project.rooms.filter {
                         it.floorId == project.activeFloorId
                     }) {
@@ -367,6 +381,18 @@ fun SheetDialog(
                         }
                         paint.textSize = Y(4.2)
                         drawText("Scale 1:$scale on A3 · N ↑", X(20.0), Y(284.0), paint)
+                        // Room labels on the sheet preview.
+                        paint.textAlign = android.graphics.Paint.Align.CENTER
+                        paint.textSize = Y(4.4)
+                        for (room in project.rooms.filter {
+                            it.floorId == project.activeFloorId
+                        }) {
+                            if (room.polygon.isEmpty()) continue
+                            val cx = room.polygon.map { it.x }.average()
+                            val cy = room.polygon.map { it.y }.average()
+                            drawText(room.name.uppercase(), px(cx), py(cy), paint)
+                        }
+                        paint.textAlign = android.graphics.Paint.Align.LEFT
                     }
                 }
                 Spacer(Modifier.height(6.dp))

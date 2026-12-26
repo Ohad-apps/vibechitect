@@ -115,7 +115,7 @@ private fun MenuButton(pal: Palette, label: String, items: List<Pair<String, () 
     Box {
         Text(label, color = pal.text, fontSize = 15.sp,
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { open = true }
-                .padding(horizontal = 10.dp, vertical = 7.dp))
+                .padding(horizontal = 7.dp, vertical = 7.dp))
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             items.forEach { (text, action) ->
                 DropdownMenuItem(text = { Text(text) }, onClick = { open = false; action() })
@@ -209,7 +209,7 @@ fun MenuBar(
                 Box(Modifier.clip(RoundedCornerShape(8.dp))
                     .background(if (selected) pal.accent else Color.Transparent)
                     .clickable { onView(mode) }
-                    .padding(horizontal = 13.dp, vertical = 7.dp)) {
+                    .padding(horizontal = 9.dp, vertical = 7.dp)) {
                     Text(mode.label, color = if (selected) Color.White else pal.text,
                         fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                 }
@@ -242,7 +242,7 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                 .forEach { t ->
                     val selected = t == tool
                     Column(
-                        Modifier.width(62.dp).height(37.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.width(62.dp).height(41.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (selected) pal.accentSoft else Color.Transparent)
                             .border(if (selected) 1.5.dp else 0.dp,
                                 if (selected) pal.accent else Color.Transparent, RoundedCornerShape(10.dp))
@@ -250,8 +250,10 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(t.glyph, color = if (selected) pal.accent else pal.text, fontSize = 16.sp, maxLines = 1)
-                        Text(t.label, color = pal.muted, fontSize = 9.sp, maxLines = 1)
+                        Text(t.glyph, color = if (selected) pal.accent else pal.text,
+                            fontSize = 15.sp, lineHeight = 17.sp, maxLines = 1)
+                        Text(t.label, color = pal.muted, fontSize = 9.sp,
+                            lineHeight = 11.sp, maxLines = 1)
                     }
                 }
         }
@@ -312,7 +314,7 @@ fun FloorChips(pal: Palette, project: Project, onSelectFloor: (String) -> Unit,
             Spacer(Modifier.width(4.dp))
         }
         Box(Modifier.clip(RoundedCornerShape(9.dp)).clickable { onAddFloor() }
-            .padding(horizontal = 10.dp, vertical = 7.dp)) {
+            .padding(horizontal = 7.dp, vertical = 7.dp)) {
             Text("+ Floor", color = pal.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -333,28 +335,37 @@ fun WallCard(
     Column(
         modifier.clip(RoundedCornerShape(14.dp)).background(pal.panel)
             .border(1.dp, pal.panelBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Wall · ${fmt(wallLength(wall))} m · h ${fmt(wall.heightM)} m" +
                     (typeName?.let { " · $it" } ?: " · untyped"),
-                color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+                color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1
             )
-            Spacer(Modifier.width(10.dp))
-            TextButton(onClick = onExactLength) { Text("Exact length…") }
-            TextButton(onClick = onCycleType) { Text("Type ▸") }
-            TextButton(onClick = onDimension) { Text("Dimension") }
-            TextButton(onClick = onDelete) { Text("Delete", color = pal.danger) }
-            TextButton(onClick = onClose) { Text("Close") }
+            Spacer(Modifier.width(8.dp))
+            TextButton(onClick = onExactLength) { Text("Exact…", maxLines = 1) }
+            TextButton(onClick = onCycleType) { Text("Type ▸", maxLines = 1) }
+            TextButton(onClick = onDimension) { Text("Dim.", maxLines = 1) }
+            TextButton(onClick = onDelete) {
+                Text("Delete", color = pal.danger, maxLines = 1)
+            }
+            TextButton(onClick = onClose) { Text("✗", maxLines = 1) }
         }
         if (openingSummary.isNotBlank()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(openingSummary, color = pal.muted, fontSize = 12.sp)
+                Text(openingSummary, color = pal.muted, fontSize = 12.sp, maxLines = 1)
                 Spacer(Modifier.width(8.dp))
-                TextButton(onClick = { onOpeningMove(-0.1) }) { Text("◀ 100") }
-                TextButton(onClick = { onOpeningMove(0.1) }) { Text("100 ▶") }
-                TextButton(onClick = onOpeningFlip) { Text("Flip swing") }
+                TextButton(onClick = { onOpeningMove(-0.1) }) {
+                    Text("◀ 100", maxLines = 1)
+                }
+                TextButton(onClick = { onOpeningMove(0.1) }) {
+                    Text("100 ▶", maxLines = 1)
+                }
+                TextButton(onClick = onOpeningFlip) {
+                    Text("Flip swing", maxLines = 1)
+                }
             }
         }
     }

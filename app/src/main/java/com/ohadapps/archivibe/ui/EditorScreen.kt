@@ -163,7 +163,12 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
     var project by remember {
         mutableStateOf(if (startDemo) demoProject() else store.lastProject() ?: demoProject())
     }
-    var tool by remember { mutableStateOf(Tool.ROOM) }
+    var tool by remember {
+        mutableStateOf(
+            if (startScreen == "snap" || startScreen == "pill") Tool.WALL
+            else Tool.ROOM
+        )
+    }
     var view by remember {
         mutableStateOf(when (startView?.lowercase()) {
             "3d" -> ViewMode.THREE_D; "front" -> ViewMode.FRONT
