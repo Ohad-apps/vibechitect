@@ -1,0 +1,16 @@
+package com.ohadapps.archivibe
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import com.ohadapps.archivibe.ui.EditorScreen
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val demo = intent?.getBooleanExtra("demo", false) ?: false
+        val dark = if (intent?.hasExtra("dark") == true) intent.getBooleanExtra("dark", false) else null
+        val view = intent?.getStringExtra("view")
+        setContent { EditorScreen(startDemo = demo, startDark = dark, startView = view) }
+    }
+}
