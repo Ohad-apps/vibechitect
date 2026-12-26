@@ -221,7 +221,7 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
     var radialAt by remember {
         mutableStateOf<androidx.compose.ui.geometry.Offset?>(
             if (startScreen == "radial")
-                androidx.compose.ui.geometry.Offset(760f, 430f) else null
+                androidx.compose.ui.geometry.Offset(620f, 430f) else null
         )
     }
     var selectedComponentId by remember { mutableStateOf<String?>(null) }
@@ -566,7 +566,12 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                                 val wall = nearestWall(
                                     project, project.activeFloorId, world, 1.2)
                                 if (wall != null) selectedWallId = wall.id
-                                radialAt = offset
+                                radialAt = androidx.compose.ui.geometry.Offset(
+                                    offset.x.coerceIn(340f,
+                                        maxOf(340f, canvasSize.width - 340f)),
+                                    offset.y.coerceIn(340f,
+                                        maxOf(340f, canvasSize.height - 340f))
+                                )
                                 status = "Radial menu — tap or flick"
                             },
                             onDimensionPair = { a, b ->
@@ -645,7 +650,7 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                                 onDelete = { tryCommit("Wall deleted") { deleteWall(project, id) }; selectedWallId = null },
                                 onClose = { selectedWallId = null },
                                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
-                                typeName = project.wallTypeOf(wall)?.name,
+                                typeName = project.wallTypeOf(wall)?.name?.substringBefore(" "),
                                 onCycleType = {
                                     val types = project.wallTypes
                                     if (types.isNotEmpty()) {
