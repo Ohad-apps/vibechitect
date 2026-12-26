@@ -20,6 +20,16 @@ fun localParseCommand(command: String, p: Project): List<AiAction>? {
     if (s.isEmpty()) return null
     val hebrew = s.any { it in '֐'..'׿' }
 
+    // Merge: "merge room 1 and room 2" / "מזג את החדרים"
+    if (containsAny(s, "merge", "מזג", "אחד את", "pathfinder", "union")) {
+        val nums = Regex("\\d+").findAll(s).map { it.value }.toList()
+        val rooms = if (nums.size >= 2) nums.map { "Room $it" }
+            else p.rooms.filter { it.floorId == p.activeFloorId }.map { it.name }
+        if (rooms.size >= 2) {
+            return listOf(AiAction("merge_rooms", text = mapOf("rooms" to rooms.joinToString(","))))
+        }
+        return null
+    }
     val wantsDoor = containsAny(s, "door", "דלת")
     val wantsWindow = containsAny(s, "window", "חלון")
     val wantsRoom = containsAny(
@@ -101,6 +111,27 @@ private fun roomAction(s: String, p: Project, hebrew: Boolean): AiAction {
  * plausible number in the command ("cut 1m ... for door" -> 1.0).
  */
 private fun openingAction(s: String, p: Project, door: Boolean): AiAction? {
+    // Compass reference: "window on the north wall of room 1" / "חלון בקיר הצפוני של חדר 1"
+    val direction = listOf(
+        "north" to "north", "south" to "south", "east" to "east", "west" to "west",
+        "צפוני" to "north", "צפונית" to "north", "צפון" to "north",
+        "דרומי" to "south", "דרומית" to "south", "דרום" to "south",
+        "מזרחי" to "east", "מזרחית" to "east", "מזרח" to "east",
+        "מערבי" to "west", "מערבית" to "west", "מערב" to "west",
+        "עליון" to "north", "עליונה" to "north", "תחתון" to "south", "תחתונה" to "south"
+    ).firstOrNull { s.contains(it.first) }?.second
+    if (direction != null) {
+        val roomNum = Regex("(?:room|חדר)\\s*(\\d+)").find(s)?.groupValues?.get(1)
+        val roomRef = if (roomNum != null) "Room $roomNum"
+            else p.rooms.firstOrNull { it.floorId == p.activeFloorId }?.name
+        if (roomRef != null) {
+            val width = numbers(s).firstOrNull { it in 0.2..10.0 } ?: if (door) 0.9 else 1.2
+            return AiAction(
+                if (door) "add_door" else "add_window",
+                mapOf("width" to width),
+                mapOf("room" to roomRef, "direction" to direction))
+        }
+    }
     val floorWalls = p.walls.filter { it.floorId == p.activeFloorId }
     if (floorWalls.isEmpty()) return null
     val idx = floorWalls.indices.maxByOrNull { wallLength(floorWalls[it]) } ?: return null
