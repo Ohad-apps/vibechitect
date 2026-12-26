@@ -152,6 +152,43 @@ fun addRoomRect(
     return p.copy(walls = p.walls + newWalls, rooms = p.rooms + room).touched()
 }
 
+/**
+ * Adds a round room approximated by [segments] straight walls (16 by
+ * default, matching the Circle tool). The room polygon is the same ring of
+ * points, so its area is the inscribed polygon's area, slightly under the
+ * true circle.
+ */
+fun addCircleRoom(
+    p: Project,
+    floorId: String,
+    center: Vec2,
+    radiusM: Double,
+    segments: Int = 16
+): Project {
+    p.requireFloor(floorId)
+    requireFinitePoint(center, "Circle centre")
+    requireFinite(radiusM, "Circle radius")
+    require(radiusM > EPS) { "Circle radius must be positive, was $radiusM" }
+    require(segments >= 8) { "Circle needs at least 8 segments, was $segments" }
+
+    val points = (0 until segments).map { i ->
+        val angle = 2.0 * Math.PI * i / segments
+        Vec2(
+            center.x + kotlin.math.cos(angle) * radiusM,
+            center.y + kotlin.math.sin(angle) * radiusM
+        )
+    }
+    var next = p
+    for (i in points.indices) {
+        next = addWall(next, floorId, points[i], points[(i + 1) % segments])
+    }
+    val usedNames = p.rooms.map { it.name }.toSet()
+    var n = 1
+    while ("Room $n" in usedNames) n++
+    val room = Room(id = newId("room"), floorId = floorId, name = "Room $n", polygon = points)
+    return next.copy(rooms = next.rooms + room).touched()
+}
+
 /** Adds a single wall segment. Throws if the wall has (near) zero length. */
 fun addWall(p: Project, floorId: String, a: Vec2, b: Vec2): Project {
     p.requireFloor(floorId)
