@@ -85,7 +85,7 @@ fun AiTerminal(
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.clip(RoundedCornerShape(8.dp)).background(pal.accentSoft)
                     .clickable { onPickModel() }.padding(horizontal = 8.dp, vertical = 3.dp)) {
-                    Text("Model: " + modelName.substringAfterLast('/').take(18) + " ▾", color = pal.accent,
+                    Text("Model: " + modelName.substringAfterLast('/').take(11) + " ▾", color = pal.accent,
                         fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }

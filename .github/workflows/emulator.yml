@@ -52,12 +52,12 @@ jobs:
             adb shell screencap -p /sdcard/vibechitect_3d.png
             adb pull /sdcard/vibechitect_3d.png vibechitect_3d.png
             adb shell am force-stop com.ohadapps.archivibe
-            adb shell am start -n com.ohadapps.archivibe/.MainActivity --ez demo true --es view front
+            adb shell am start -f 0x10008000 -n com.ohadapps.archivibe/.MainActivity --ez demo true --es view front
             sleep 8
             adb shell screencap -p /sdcard/vibechitect_front.png
             adb pull /sdcard/vibechitect_front.png vibechitect_front.png
             adb shell am force-stop com.ohadapps.archivibe
-            adb shell am start -n com.ohadapps.archivibe/.MainActivity --ez demo true --es screen models
+            adb shell am start -f 0x10008000 -n com.ohadapps.archivibe/.MainActivity --ez demo true --es screen models
             sleep 8
             adb shell screencap -p /sdcard/vibechitect_models.png
             adb pull /sdcard/vibechitect_models.png vibechitect_models.png
