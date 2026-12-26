@@ -55,6 +55,7 @@ import com.ohadapps.vibechitect.core.Project
 import com.ohadapps.vibechitect.core.RoofType
 import com.ohadapps.vibechitect.core.Vec2
 import com.ohadapps.vibechitect.core.Wall
+import com.ohadapps.vibechitect.core.roomArea
 import com.ohadapps.vibechitect.core.wallLength
 import com.ohadapps.vibechitect.data.ProjectStore
 import com.ohadapps.vibechitect.data.SecureSettings
@@ -295,7 +296,11 @@ fun StatusBar(pal: Palette, project: Project, cursor: Vec2, status: String, scal
         Spacer(Modifier.width(18.dp))
         Text("Coordinates: X: ${fmt(cursor.x)}m  Y: ${fmt(cursor.y)}m", color = pal.muted, fontSize = 12.sp)
         Spacer(Modifier.width(18.dp))
-        Text("${project.rooms.size} rooms · ${project.walls.size} walls · ${project.floors.size} floor(s)",
+        val floorArea = project.rooms
+            .filter { it.floorId == project.activeFloorId }
+            .sumOf { roomArea(it) }
+        Text("${project.rooms.size} rooms · ${project.walls.size} walls · " +
+            "${project.floors.size} floor(s) · floor area ${fmt(floorArea)} m²",
             color = pal.muted, fontSize = 12.sp)
         Spacer(Modifier.weight(1f))
         Text(status, color = if (status.startsWith("⚠")) pal.danger else pal.accent,
