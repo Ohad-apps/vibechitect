@@ -12,6 +12,8 @@ import com.ohadapps.vibechitect.core.addStair
 import com.ohadapps.vibechitect.core.addWall
 import com.ohadapps.vibechitect.core.bevelCorner
 import com.ohadapps.vibechitect.core.deleteWall
+import com.ohadapps.vibechitect.core.mergeRooms
+import com.ohadapps.vibechitect.core.moveRoom
 import com.ohadapps.vibechitect.core.moveWall
 import com.ohadapps.vibechitect.core.validateProject
 import com.ohadapps.vibechitect.core.wallLength
@@ -36,7 +38,8 @@ data class AiAction(
 /** Actions the AI is allowed to request. Anything else is rejected. */
 val SUPPORTED_ACTIONS: Set<String> = setOf(
     "create_room", "add_wall", "add_door", "add_window", "move_wall",
-    "bevel", "add_floor", "add_roof", "add_stairs", "delete_wall"
+    "bevel", "add_floor", "add_roof", "add_stairs", "delete_wall",
+    "merge_rooms", "move_room"
 )
 
 private val ALLOWED_ARGS: Map<String, Set<String>> = mapOf(
@@ -49,15 +52,19 @@ private val ALLOWED_ARGS: Map<String, Set<String>> = mapOf(
     "add_floor" to setOf("copy"),
     "add_roof" to setOf("pitched"),
     "add_stairs" to setOf("x", "y"),
-    "delete_wall" to setOf("wall_index")
+    "delete_wall" to setOf("wall_index"),
+    "merge_rooms" to emptySet(),
+    "move_room" to setOf("dx", "dy")
 )
 
 private val ALLOWED_TEXT: Map<String, Set<String>> = mapOf(
     "create_room" to setOf("name"),
-    "add_door" to setOf("wall_id"),
-    "add_window" to setOf("wall_id"),
-    "move_wall" to setOf("wall_id"),
-    "delete_wall" to setOf("wall_id")
+    "add_door" to setOf("wall_id", "room", "direction"),
+    "add_window" to setOf("wall_id", "room", "direction"),
+    "move_wall" to setOf("wall_id", "room", "direction"),
+    "delete_wall" to setOf("wall_id", "room", "direction"),
+    "merge_rooms" to setOf("rooms"),
+    "move_room" to setOf("room")
 )
 
 private const val MAX_ACTIONS = 50
@@ -148,7 +155,7 @@ private fun parseAction(item: JSONObject, index: Int): AiAction? {
         }
     }
     // Convenience: a top-level "name"/"wall_id" string is treated as text.
-    for (key in listOf("name", "wall_id")) {
+    for (key in listOf("name", "wall_id", "room", "direction", "rooms")) {
         val v = item.opt(key)
         if (v is String && key in (ALLOWED_TEXT[name] ?: emptySet()) && key !in text) {
             text[key] = v
@@ -186,8 +193,9 @@ internal fun validateAction(a: AiAction): String? {
     fun wallRef(): String? {
         val idx = a.args["wall_index"]
         val id = a.text["wall_id"]
-        if (idx == null && id.isNullOrBlank()) {
-            return "${a.action} needs wall_index or wall_id"
+        if (idx == null && id.isNullOrBlank() &&
+            (a.text["room"].isNullOrBlank() || a.text["direction"].isNullOrBlank())) {
+            return "${a.action} needs wall_index, wall_id, or room+direction"
         }
         if (idx != null && (idx < 0 || idx > 9999 || idx != idx.roundToInt().toDouble())) {
             return "wall_index must be a non-negative integer"
@@ -218,6 +226,12 @@ internal fun validateAction(a: AiAction): String? {
         "add_roof" -> flagError(a, "pitched")
         "add_stairs" -> coord("x") ?: coord("y")
         "delete_wall" -> wallRef()
+        "merge_rooms" ->
+            if (a.text["rooms"].isNullOrBlank()) "merge_rooms needs text.rooms (comma-separated room ids/names)" else null
+        "move_room" ->
+            if (a.text["room"].isNullOrBlank()) "move_room needs text.room"
+            else if (a.args["dx"] == null && a.args["dy"] == null) "move_room needs dx and/or dy"
+            else size("dx", -60.0, 60.0) ?: size("dy", -60.0, 60.0)
         else -> "unknown action \"${a.action}\""
     }
 }
@@ -339,13 +353,23 @@ private fun applyOne(p: Project, a: AiAction): Project {
             p, p.activeFloorId, Vec2(args["x"] ?: 0.0, args["y"] ?: 0.0)
         )
         "delete_wall" -> deleteWall(p, resolveWall(p, a).id)
+        "merge_rooms" -> {
+            val refs = a.text.getValue("rooms").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            require(refs.size >= 2) { "merge_rooms needs at least two rooms" }
+            mergeRooms(p, refs.map { resolveRoom(p, it).id })
+        }
+        "move_room" -> moveRoom(
+            p, resolveRoom(p, a.text.getValue("room")).id,
+            args["dx"] ?: 0.0, args["dy"] ?: 0.0)
         else -> throw IllegalArgumentException("unknown action \"${a.action}\"")
     }
 }
 
 /** Resolves wall_id / wall_index against the active floor's walls. */
 private fun resolveWall(p: Project, a: AiAction) =
-    a.text["wall_id"]?.takeIf { it.isNotBlank() }?.let { id ->
+    if (!a.text["room"].isNullOrBlank() && !a.text["direction"].isNullOrBlank()) {
+        resolveCompassWall(p, a.text.getValue("room"), a.text.getValue("direction"))
+    } else a.text["wall_id"]?.takeIf { it.isNotBlank() }?.let { id ->
         p.walls.firstOrNull { it.id == id }
             ?: throw IllegalArgumentException("No wall with id \"$id\"")
     } ?: run {
@@ -390,12 +414,16 @@ fun describeActions(actions: List<AiAction>): String =
             "add_stairs" ->
                 "Add stairs at (${fmt(g["x"] ?: 0.0)}, ${fmt(g["y"] ?: 0.0)})"
             "delete_wall" -> "Delete ${wallRefText(a)}"
+            "merge_rooms" -> "Merge rooms ${a.text["rooms"] ?: "?"} into one outline"
+            "move_room" -> "Move room \"${a.text["room"] ?: "?"}\" by (${fmt(g["dx"] ?: 0.0)}, ${fmt(g["dy"] ?: 0.0)}) m"
             else -> "Unknown action \"${a.action}\""
         }
     }
 
 private fun wallRefText(a: AiAction): String =
-    a.text["wall_id"]?.takeIf { it.isNotBlank() }?.let { "wall \"$it\"" }
+    if (!a.text["room"].isNullOrBlank() && !a.text["direction"].isNullOrBlank())
+        "the ${a.text["direction"]} wall of \"${a.text["room"]}\""
+    else a.text["wall_id"]?.takeIf { it.isNotBlank() }?.let { "wall \"$it\"" }
         ?: "wall #${a.args["wall_index"]?.roundToInt() ?: "?"}"
 
 internal fun fmt(v: Double): String = String.format(Locale.US, "%.2f", v)
