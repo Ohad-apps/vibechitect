@@ -220,7 +220,7 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                 .forEach { t ->
                     val selected = t == tool
                     Column(
-                        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.width(62.dp).height(38.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (selected) pal.accentSoft else Color.Transparent)
                             .border(if (selected) 1.5.dp else 0.dp,
                                 if (selected) pal.accent else Color.Transparent, RoundedCornerShape(10.dp))
@@ -229,7 +229,7 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text(t.glyph, color = if (selected) pal.accent else pal.text, fontSize = 19.sp)
-                        Text(t.label, color = pal.muted, fontSize = 9.sp)
+                        Text(t.label, color = pal.muted, fontSize = 8.sp, maxLines = 1)
                     }
                 }
         }
