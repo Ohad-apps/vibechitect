@@ -697,16 +697,16 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPlanScene(
             corners.drop(1).forEach { val o = t.toScreen(it); lineTo(o.x, o.y) }
             close()
         }
-        val color = Color(type.colorArgb)
+        val compColor = Color(type.colorArgb)
         val selected = inst.id == selectedComponentId
-        drawPath(path, color.copy(alpha = 0.16f))
-        drawPath(path, if (selected) palette.accent else color,
+        drawPath(path, compColor.copy(alpha = 0.16f))
+        drawPath(path, if (selected) palette.accent else compColor,
             style = Stroke(width = if (selected) 4f else 2.6f))
         val c = t.toScreen(inst.at)
         when (type.kind) {
             ComponentKind.COLUMN -> {
-                drawLine(color, t.toScreen(corners[0]), t.toScreen(corners[2]), 2f)
-                drawLine(color, t.toScreen(corners[1]), t.toScreen(corners[3]), 2f)
+                drawLine(compColor, t.toScreen(corners[0]), t.toScreen(corners[2]), 2f)
+                drawLine(compColor, t.toScreen(corners[1]), t.toScreen(corners[3]), 2f)
             }
             ComponentKind.STAIR -> {
                 for (i in 1..7) {
@@ -717,11 +717,11 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPlanScene(
                     val b = Vec2(
                         corners[1].x + (corners[2].x - corners[1].x) * f,
                         corners[1].y + (corners[2].y - corners[1].y) * f)
-                    drawLine(color, t.toScreen(a), t.toScreen(b), 1.6f)
+                    drawLine(compColor, t.toScreen(a), t.toScreen(b), 1.6f)
                 }
             }
             ComponentKind.WC, ComponentKind.SINK ->
-                drawCircle(color, radius = max(6f, type.widthM.toFloat() * t.scale / 3f),
+                drawCircle(compColor, radius = max(6f, type.widthM.toFloat() * t.scale / 3f),
                     center = c, style = Stroke(2.2f))
             ComponentKind.BED, ComponentKind.SOFA -> {
                 val a = Vec2(
@@ -730,9 +730,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPlanScene(
                 val b = Vec2(
                     corners[2].x + (corners[1].x - corners[2].x) * 0.25,
                     corners[2].y + (corners[1].y - corners[2].y) * 0.25)
-                drawLine(color, t.toScreen(a), t.toScreen(b), 2.2f)
+                drawLine(compColor, t.toScreen(a), t.toScreen(b), 2.2f)
             }
-            else -> drawCircle(color, radius = 4f, center = c)
+            else -> drawCircle(compColor, radius = 4f, center = c)
         }
         drawContext.canvas.nativeCanvas.apply {
             val paint = android.graphics.Paint().apply {
@@ -1035,10 +1035,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAssocDimension(
     val nx = -dy / len; val ny = dx / len
     val a2 = Vec2(a.x + nx * offsetM, a.y + ny * offsetM)
     val b2 = Vec2(b.x + nx * offsetM, b.y + ny * offsetM)
-    val color = palette.dimension
-    drawLine(color.copy(alpha = 0.55f), t.toScreen(a), t.toScreen(a2), 1.2f)
-    drawLine(color.copy(alpha = 0.55f), t.toScreen(b), t.toScreen(b2), 1.2f)
-    drawLine(color, t.toScreen(a2), t.toScreen(b2), 1.8f)
+    val dimColor = palette.dimension
+    drawLine(dimColor.copy(alpha = 0.55f), t.toScreen(a), t.toScreen(a2), 1.2f)
+    drawLine(dimColor.copy(alpha = 0.55f), t.toScreen(b), t.toScreen(b2), 1.2f)
+    drawLine(dimColor, t.toScreen(a2), t.toScreen(b2), 1.8f)
     // Arrowheads at both ends, pointing outward-in.
     fun arrow(at: Vec2, dirX: Double, dirY: Double) {
         val tip = t.toScreen(at)
@@ -1051,7 +1051,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAssocDimension(
         val path = Path().apply {
             moveTo(tip.x, tip.y); lineTo(p1.x, p1.y); lineTo(p2.x, p2.y); close()
         }
-        drawPath(path, color)
+        drawPath(path, dimColor)
     }
     arrow(a2, -dx / len, -dy / len)
     arrow(b2, dx / len, dy / len)
