@@ -106,9 +106,10 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.sin
 
-internal data class ChatMsg(val fromUser: Boolean, val text: String)
+data class ChatMsg(val fromUser: Boolean, val text: String)
 private data class PendingExport(val fileName: String, val bytes: () -> ByteArray)
 
 @Composable
@@ -152,6 +153,8 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?) {
     var showSettings by remember { mutableStateOf(false) }
     var showProjects by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    var showModels by remember { mutableStateOf(false) }
+    var modelName by remember { mutableStateOf(settings.model) }
     var pendingExport by remember { mutableStateOf<PendingExport?>(null) }
 
     fun commit(next: Project, label: String) {
@@ -371,6 +374,7 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?) {
                     AiTerminal(
                         pal = pal, messages = messages, busy = aiBusy,
                         hasKey = settings.apiKey().isNotBlank(),
+                        modelName = modelName, onPickModel = { showModels = true },
                         onSend = ::sendCommand,
                         modifier = Modifier.width(330.dp).fillMaxHeight().padding(10.dp)
                     )
@@ -410,13 +414,17 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?) {
     if (showSettings) {
         SettingsDialog(pal, settings, dark,
             onTheme = { dark = it; settings.darkTheme = it },
-            onClose = { showSettings = false; status = "Settings saved" })
+            onClose = { showSettings = false; modelName = settings.model; status = "Settings saved" },
+            onPickModel = { showSettings = false; showModels = true })
     }
     if (showProjects) {
         ProjectsDialog(pal, store, project.id,
             onOpen = { id -> store.load(id)?.let { undoStack.clear(); redoStack.clear(); fittedFor = null; project = it; status = "Opened ${it.name}" }; showProjects = false },
             onDelete = { id -> store.delete(id) },
             onClose = { showProjects = false })
+    }
+    if (showModels) {
+        ModelPickerDialog(pal, settings, onClose = { showModels = false; modelName = settings.model })
     }
     if (showHistory) {
         HistoryDialog(pal, store, project,

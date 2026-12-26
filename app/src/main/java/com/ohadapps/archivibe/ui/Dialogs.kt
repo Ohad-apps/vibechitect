@@ -45,7 +45,17 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ohadapps.archivibe.ai.CURATED_MODELS
+import com.ohadapps.archivibe.ai.ModelProbe
+import com.ohadapps.archivibe.ai.NvidiaClient
+import com.ohadapps.archivibe.ai.listModels
+import com.ohadapps.archivibe.ai.probe
 import com.ohadapps.archivibe.core.Project
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import com.ohadapps.archivibe.data.ProjectStore
 import com.ohadapps.archivibe.data.SecureSettings
 import java.text.SimpleDateFormat
@@ -55,6 +65,7 @@ import java.util.Locale
 @Composable
 fun AiTerminal(
     pal: Palette, messages: List<ChatMsg>, busy: Boolean, hasKey: Boolean,
+    modelName: String = "", onPickModel: () -> Unit = {},
     onSend: (String) -> Unit, modifier: Modifier = Modifier
 ) {
     var input by remember { mutableStateOf("") }
@@ -67,8 +78,18 @@ fun AiTerminal(
             .border(1.dp, pal.panelBorder, RoundedCornerShape(16.dp)).padding(14.dp)
     ) {
         Text("VIBE SKETCH AI · TERMINAL", color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Text(if (hasKey) "NVIDIA BUILD BYOK · Fast LLM Active" else "Local commands ready · add NVIDIA key in ⚙",
-            color = pal.muted, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (hasKey) "NVIDIA BUILD BYOK" else "Local commands ready · add NVIDIA key in ⚙",
+                color = pal.muted, fontSize = 12.sp)
+            if (modelName.isNotBlank()) {
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.clip(RoundedCornerShape(8.dp)).background(pal.accentSoft)
+                    .clickable { onPickModel() }.padding(horizontal = 8.dp, vertical = 3.dp)) {
+                    Text(modelName.substringAfterLast('/') + "  ▾", color = pal.accent,
+                        fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
         Spacer(Modifier.height(10.dp))
         LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -119,7 +140,7 @@ fun AiTerminal(
 
 @Composable
 fun SettingsDialog(pal: Palette, settings: SecureSettings, dark: Boolean,
-                   onTheme: (Boolean) -> Unit, onClose: () -> Unit) {
+                   onTheme: (Boolean) -> Unit, onClose: () -> Unit, onPickModel: () -> Unit = {}) {
     var key by remember { mutableStateOf(settings.apiKey()) }
     var model by remember { mutableStateOf(settings.model) }
     AlertDialog(
@@ -136,6 +157,10 @@ fun SettingsDialog(pal: Palette, settings: SecureSettings, dark: Boolean,
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(model, { model = it }, label = { Text("Model") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.OutlinedButton(onClick = {
+                    settings.saveApiKey(key.trim()); onPickModel()
+                }) { Text("Choose model… (life check + speed)") }
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Dark Drafting theme", Modifier.weight(1f))
@@ -234,5 +259,121 @@ fun HistoryDialog(pal: Palette, store: ProjectStore, project: Project,
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } }
+    )
+}
+
+
+/** Accessible model picker: catalogue fetch, parallel life checks, speed per model. */
+@Composable
+fun ModelPickerDialog(pal: Palette, settings: SecureSettings, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var models by remember { mutableStateOf(CURATED_MODELS) }
+    var probes by remember { mutableStateOf<Map<String, ModelProbe>>(emptyMap()) }
+    var checking by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("Tap Check all to life-check every model and measure its speed. Nothing switches without your tap.") }
+    var custom by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf(settings.model) }
+    val key = settings.apiKey()
+
+    fun checkAll() {
+        if (key.isBlank()) { note = "Add your NVIDIA API key in Settings first."; return }
+        checking = true; note = "Checking ${models.size} models in parallel…"
+        scope.launch {
+            val results = coroutineScope {
+                models.map { m -> async { NvidiaClient.probe(key, m) } }.awaitAll()
+            }
+            probes = results.associateBy { it.model }
+            val alive = results.filter { it.alive }.sortedBy { it.millis }
+            note = if (alive.isEmpty()) "No model answered. Check the key or retry."
+            else "Alive: ${alive.size}/${results.size}. Fastest: ${alive.first().model.substringAfterLast('/')} (${alive.first().millis} ms)."
+            checking = false
+        }
+    }
+    fun fetchCatalogue() {
+        if (key.isBlank()) { note = "Add your NVIDIA API key in Settings first."; return }
+        checking = true; note = "Fetching model catalogue from NVIDIA…"
+        scope.launch {
+            NvidiaClient.listModels(key)
+                .onSuccess { all ->
+                    val chat = all.filter { id ->
+                        listOf("nemotron", "kimi", "glm", "step", "minimax", "inkling",
+                            "llama", "qwen", "deepseek", "mistral").any { id.lowercase().contains(it) }
+                    }
+                    models = (CURATED_MODELS + chat).distinct().take(24)
+                    note = "Catalogue loaded: ${all.size} models, showing ${models.size} chat models. Tap Check all."
+                }
+                .onFailure { note = "Catalogue fetch failed: ${it.message}" }
+            checking = false
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Choose AI model") },
+        text = {
+            Column {
+                Text(note, fontSize = 13.sp, color = pal.muted)
+                Spacer(Modifier.height(10.dp))
+                Row {
+                    Button(onClick = ::checkAll, enabled = !checking) {
+                        Text(if (checking) "Checking…" else "✓ Check all (life + speed)")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.material3.OutlinedButton(onClick = ::fetchCatalogue, enabled = !checking) {
+                        Text("Fetch catalogue")
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                val sorted = models.sortedWith(compareBy(
+                    { probes[it]?.alive != true },
+                    { probes[it]?.millis ?: Long.MAX_VALUE }))
+                LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                    items(sorted) { model ->
+                        val probe = probes[model]
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(if (model == selected) pal.accentSoft else androidx.compose.ui.graphics.Color.Transparent)
+                            .clickable { selected = model; settings.model = model }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(when {
+                                probe == null -> "○"
+                                probe.alive -> "●"
+                                else -> "✕"
+                            }, color = when {
+                                probe == null -> pal.muted
+                                probe.alive -> androidx.compose.ui.graphics.Color(0xFF22C55E)
+                                else -> pal.danger
+                            }, fontSize = 15.sp)
+                            Spacer(Modifier.width(9.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(model, color = pal.text, fontSize = 13.5.sp,
+                                    fontWeight = if (model == selected) FontWeight.Bold else FontWeight.Normal)
+                                Text(when {
+                                    probe == null -> "not checked yet"
+                                    probe.alive -> "alive · ${probe.millis} ms"
+                                    else -> "no answer · ${probe.note} · ${probe.millis} ms"
+                                }, fontSize = 11.5.sp, color = pal.muted)
+                            }
+                            if (model == selected) Text("ACTIVE", color = pal.accent,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        HorizontalDivider(color = pal.panelBorder)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(custom, { custom = it }, label = { Text("Custom model id") },
+                        singleLine = true, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Button(onClick = {
+                        if (custom.isNotBlank()) {
+                            models = (listOf(custom.trim()) + models).distinct()
+                            selected = custom.trim(); settings.model = custom.trim(); custom = ""
+                        }
+                    }) { Text("Use") }
+                }
+            }
+        },
+        confirmButton = { Button(onClick = onClose) { Text("Done") } }
     )
 }
