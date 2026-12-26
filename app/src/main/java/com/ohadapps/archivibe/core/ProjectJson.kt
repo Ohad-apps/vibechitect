@@ -35,6 +35,9 @@ fun Project.toJson(): String {
     root.put("activeFloorId", activeFloorId)
     root.put("gridM", gridM)
     root.put("snap", snap)
+    root.put("autoMerge", autoMerge)
+    root.put("hiddenLayers", JSONArray(hiddenLayers.toList()))
+    root.put("lockedLayers", JSONArray(lockedLayers.toList()))
     root.put("updatedAt", updatedAt)
 
     root.put("floors", floors.toJsonArray { floor ->
@@ -53,6 +56,7 @@ fun Project.toJson(): String {
             .put("b", wall.b.toJsonObject())
             .put("thicknessM", wall.thicknessM)
             .put("heightM", wall.heightM)
+            .put("layer", wall.layer)
     })
     root.put("openings", openings.toJsonArray { opening ->
         JSONObject()
@@ -73,6 +77,8 @@ fun Project.toJson(): String {
             .put("floorId", room.floorId)
             .put("name", room.name)
             .put("polygon", polygon)
+            .put("layer", room.layer)
+            .put("groupId", room.groupId ?: JSONObject.NULL)
     })
     root.put("stairs", stairs.toJsonArray { stair ->
         JSONObject()
@@ -122,7 +128,8 @@ fun projectFromJson(json: String): Project {
                 a = obj.getJSONObject("a").toVec2(),
                 b = obj.getJSONObject("b").toVec2(),
                 thicknessM = obj.optDouble("thicknessM", 0.15),
-                heightM = obj.optDouble("heightM", 2.8)
+                heightM = obj.optDouble("heightM", 2.8),
+                layer = obj.optString("layer", "Walls")
             )
         } ?: emptyList()
 
@@ -146,7 +153,9 @@ fun projectFromJson(json: String): Project {
                 name = obj.optString("name", "Room"),
                 polygon = obj.optJSONArray("polygon")
                     ?.mapObjects { it.toVec2() }
-                    ?: emptyList()
+                    ?: emptyList(),
+                layer = obj.optString("layer", "Rooms"),
+                groupId = obj.optString("groupId").ifBlank { null }
             )
         } ?: emptyList()
 
@@ -184,6 +193,13 @@ fun projectFromJson(json: String): Project {
             activeFloorId = root.optString("activeFloorId", floors.firstOrNull()?.id ?: ""),
             gridM = root.optDouble("gridM", 1.0),
             snap = root.optBoolean("snap", true),
+            autoMerge = root.optBoolean("autoMerge", false),
+            hiddenLayers = root.optJSONArray("hiddenLayers")?.let { a ->
+                (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }.toSet()
+            } ?: emptySet(),
+            lockedLayers = root.optJSONArray("lockedLayers")?.let { a ->
+                (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }.toSet()
+            } ?: emptySet(),
             updatedAt = root.optLong("updatedAt", System.currentTimeMillis())
         )
     } catch (e: JSONException) {
