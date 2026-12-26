@@ -4,10 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 android {
-    namespace = "com.ohadapps.archivibe"
+    namespace = "com.ohadapps.vibechitect"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.ohadapps.archivibe"
+        applicationId = "com.ohadapps.vibechitect"
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()

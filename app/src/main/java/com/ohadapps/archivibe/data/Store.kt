@@ -1,12 +1,12 @@
-package com.ohadapps.archivibe.data
+package com.ohadapps.vibechitect.data
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.projectFromJson
-import com.ohadapps.archivibe.core.toJson
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.projectFromJson
+import com.ohadapps.vibechitect.core.toJson
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.Cipher

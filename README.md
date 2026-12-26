@@ -1,11 +1,11 @@
-# ArchiVibe AI — vibedesign
+# Vibechitect
 
 Pen-first parametric architectural drafting for Android tablets.
 Kotlin + Jetpack Compose. BYOK NVIDIA Build AI terminal (Hebrew/English),
 live wall-graph model, Top/Front/Side/Section/3D views, floors, roofs,
-stairs, history, and export to PDF/PNG/SVG/DXF/IFC/glTF/.archivibe.
+stairs, history, and export to PDF/PNG/SVG/DXF/IFC/glTF/.vibechitect.
 
-The full engineering specification is in `docs/archivibe-ai-spec.pdf`
+The full engineering specification is in `docs/vibechitect-spec.pdf`
 and the approved UI mockup in `docs/ui-mockup.png`.
 
 Out of scope by design: photo import, AI design critique, walkthrough,

@@ -1,9 +1,9 @@
-package com.ohadapps.archivibe.export
+package com.ohadapps.vibechitect.export
 
-import com.ohadapps.archivibe.core.Floor
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.Vec2
-import com.ohadapps.archivibe.core.Wall
+import com.ohadapps.vibechitect.core.Floor
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.Vec2
+import com.ohadapps.vibechitect.core.Wall
 import java.util.Locale
 import kotlin.math.hypot
 

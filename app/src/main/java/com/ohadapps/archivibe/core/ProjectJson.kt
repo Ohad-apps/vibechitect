@@ -1,4 +1,4 @@
-package com.ohadapps.archivibe.core
+package com.ohadapps.vibechitect.core
 
 import org.json.JSONArray
 import org.json.JSONException

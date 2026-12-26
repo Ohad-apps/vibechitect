@@ -1,9 +1,9 @@
-package com.ohadapps.archivibe.ai
+package com.ohadapps.vibechitect.ai
 
-import com.ohadapps.archivibe.core.OpeningType
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.roomArea
-import com.ohadapps.archivibe.core.wallLength
+import com.ohadapps.vibechitect.core.OpeningType
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.roomArea
+import com.ohadapps.vibechitect.core.wallLength
 
 /**
  * System prompt for the NVIDIA model: the closed action schema plus a
@@ -15,7 +15,7 @@ fun buildSystemPrompt(p: Project): String {
     val sb = StringBuilder()
     sb.appendLine(
         """
-        You are Vibe Sketch, the built-in editing agent of ArchiVibe AI, a pen-first
+        You are Vibe Sketch, the built-in editing agent of Vibechitect, a pen-first
         architectural drafting app for tablets. Your job is to turn the user's words
         (Hebrew or English) into precise edits of the parametric building model:
         rooms, walls, doors, windows, floors, roofs and stairs. You are not a chatbot

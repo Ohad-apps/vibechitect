@@ -1,13 +1,13 @@
-package com.ohadapps.archivibe.export
+package com.ohadapps.vibechitect.export
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
-import com.ohadapps.archivibe.core.OpeningType
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.toJson
+import com.ohadapps.vibechitect.core.OpeningType
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.toJson
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
@@ -62,7 +62,7 @@ private fun drawPlan(canvas: Canvas, p: Project, w: Int, h: Int, dark: Boolean =
         textSize = 30f; isAntiAlias = true
         typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
     }
-    canvas.drawText("${p.name}  ·  ArchiVibe AI", 36f, 52f, title)
+    canvas.drawText("${p.name}  ·  Vibechitect", 36f, 52f, title)
 }
 
 fun exportPng(p: Project, dark: Boolean = false): ByteArray {
@@ -83,7 +83,7 @@ fun exportArchivibe(p: Project): ByteArray {
     val out = ByteArrayOutputStream()
     ZipOutputStream(out).use { zip ->
         zip.putNextEntry(ZipEntry("model.json")); zip.write(p.toJson().toByteArray()); zip.closeEntry()
-        val meta = JSONObject().put("app", "ArchiVibe AI").put("format", 1).put("name", p.name)
+        val meta = JSONObject().put("app", "Vibechitect").put("format", 1).put("name", p.name)
         zip.putNextEntry(ZipEntry("meta.json")); zip.write(meta.toString().toByteArray()); zip.closeEntry()
         zip.putNextEntry(ZipEntry("plan.svg")); zip.write(exportSvg(p).toByteArray()); zip.closeEntry()
     }

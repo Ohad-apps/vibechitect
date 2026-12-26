@@ -1,9 +1,9 @@
-package com.ohadapps.archivibe
+package com.ohadapps.vibechitect
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.ohadapps.archivibe.ui.EditorScreen
+import com.ohadapps.vibechitect.ui.EditorScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

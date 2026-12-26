@@ -1,4 +1,4 @@
-package com.ohadapps.archivibe.core
+package com.ohadapps.vibechitect.core
 
 import kotlin.math.abs
 import kotlin.math.hypot

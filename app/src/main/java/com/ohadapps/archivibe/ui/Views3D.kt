@@ -1,5 +1,5 @@
 
-package com.ohadapps.archivibe.ui
+package com.ohadapps.vibechitect.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -18,11 +18,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
-import com.ohadapps.archivibe.core.OpeningType
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.RoofType
-import com.ohadapps.archivibe.core.Vec2
-import com.ohadapps.archivibe.core.wallLength
+import com.ohadapps.vibechitect.core.OpeningType
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.RoofType
+import com.ohadapps.vibechitect.core.Vec2
+import com.ohadapps.vibechitect.core.wallLength
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -267,7 +267,7 @@ fun ThreeDCanvas(project: Project, palette: Palette, modifier: Modifier = Modifi
             }
         }
 
-        faces.sortedByDescending { f -> f.pts.map { depth(it) }.average() }.forEach { face ->
+        faces.sortedBy { f -> f.pts.map { depth(it) }.average() }.forEach { face ->
             val path = Path().apply {
                 val first = project3(face.pts.first()); moveTo(first.x, first.y)
                 face.pts.drop(1).forEach { val o = project3(it); lineTo(o.x, o.y) }

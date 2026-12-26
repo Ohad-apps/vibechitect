@@ -1,6 +1,6 @@
-package com.ohadapps.archivibe.ai
+package com.ohadapps.vibechitect.ai
 
-import com.ohadapps.archivibe.core.Project
+import com.ohadapps.vibechitect.core.Project
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType

@@ -1,5 +1,5 @@
 
-package com.ohadapps.archivibe.ui
+package com.ohadapps.vibechitect.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,19 +45,19 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ohadapps.archivibe.ai.CURATED_MODELS
-import com.ohadapps.archivibe.ai.ModelProbe
-import com.ohadapps.archivibe.ai.NvidiaClient
-import com.ohadapps.archivibe.ai.listModels
-import com.ohadapps.archivibe.ai.probe
-import com.ohadapps.archivibe.core.Project
+import com.ohadapps.vibechitect.ai.CURATED_MODELS
+import com.ohadapps.vibechitect.ai.ModelProbe
+import com.ohadapps.vibechitect.ai.NvidiaClient
+import com.ohadapps.vibechitect.ai.listModels
+import com.ohadapps.vibechitect.ai.probe
+import com.ohadapps.vibechitect.core.Project
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
-import com.ohadapps.archivibe.data.ProjectStore
-import com.ohadapps.archivibe.data.SecureSettings
+import com.ohadapps.vibechitect.data.ProjectStore
+import com.ohadapps.vibechitect.data.SecureSettings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -85,8 +85,8 @@ fun AiTerminal(
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.clip(RoundedCornerShape(8.dp)).background(pal.accentSoft)
                     .clickable { onPickModel() }.padding(horizontal = 8.dp, vertical = 3.dp)) {
-                    Text(modelName.substringAfterLast('/') + "  ▾", color = pal.accent,
-                        fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Model: " + modelName.substringAfterLast('/').take(18) + " ▾", color = pal.accent,
+                        fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
@@ -133,7 +133,7 @@ fun AiTerminal(
             ) { Text("➤", fontSize = 17.sp) }
         }
         Spacer(Modifier.height(6.dp))
-        Text("Try: \"create a square 4x5 meters\" · \"הוסף קומה\" · \"גג משופע\"",
+        Text("Try: \"create a square 4x5 meters\" · \"add floor with pitched roof\" · Hebrew commands work too",
             color = pal.muted, fontSize = 11.sp)
     }
 }

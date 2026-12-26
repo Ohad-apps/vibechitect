@@ -1,4 +1,4 @@
-package com.ohadapps.archivibe.ui
+package com.ohadapps.vibechitect.ui
 
 import androidx.compose.ui.graphics.Color
 

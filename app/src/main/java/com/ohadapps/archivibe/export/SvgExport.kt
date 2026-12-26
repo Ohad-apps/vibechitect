@@ -1,9 +1,9 @@
-package com.ohadapps.archivibe.export
+package com.ohadapps.vibechitect.export
 
-import com.ohadapps.archivibe.core.OpeningType
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.roomArea
-import com.ohadapps.archivibe.core.wallLength
+import com.ohadapps.vibechitect.core.OpeningType
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.roomArea
+import com.ohadapps.vibechitect.core.wallLength
 import kotlin.math.max
 
 /**
@@ -83,7 +83,7 @@ fun exportSvg(p: Project): String {
                 if (o.type == OpeningType.DOOR) {
                     // Leaf + swing arc from the hinge at p1.
                     val (_, n) = wallDir(w)
-                    val leafEnd = com.ohadapps.archivibe.core.Vec2(
+                    val leafEnd = com.ohadapps.vibechitect.core.Vec2(
                         p1.x + n.x * o.widthM, p1.y + n.y * o.widthM
                     )
                     body.appendLine(

@@ -1,5 +1,5 @@
 
-package com.ohadapps.archivibe.ui
+package com.ohadapps.vibechitect.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,14 +50,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ohadapps.archivibe.BuildConfig
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.RoofType
-import com.ohadapps.archivibe.core.Vec2
-import com.ohadapps.archivibe.core.Wall
-import com.ohadapps.archivibe.core.wallLength
-import com.ohadapps.archivibe.data.ProjectStore
-import com.ohadapps.archivibe.data.SecureSettings
+import com.ohadapps.vibechitect.BuildConfig
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.RoofType
+import com.ohadapps.vibechitect.core.Vec2
+import com.ohadapps.vibechitect.core.Wall
+import com.ohadapps.vibechitect.core.wallLength
+import com.ohadapps.vibechitect.data.ProjectStore
+import com.ohadapps.vibechitect.data.SecureSettings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,9 +68,9 @@ fun TopBar(pal: Palette, project: Project, dark: Boolean, onToggleTheme: () -> U
         Modifier.fillMaxWidth().background(pal.panel).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("A", color = pal.accent, fontSize = 26.sp, fontWeight = FontWeight.Black)
+        Text("V", color = pal.accent, fontSize = 26.sp, fontWeight = FontWeight.Black)
         Spacer(Modifier.width(8.dp))
-        Text("ArchiVibe AI", color = pal.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Text("Vibechitect", color = pal.text, fontSize = 21.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.width(10.dp))
         Chip(pal, "Kotlin Native · v${BuildConfig.VERSION_NAME}")
         Spacer(Modifier.width(10.dp))
@@ -133,7 +133,7 @@ fun MenuBar(
     ) {
         MenuButton(pal, "Files ▾", listOf(
             "New project" to onNew, "Open project…" to onOpen,
-            "Import .archivibe / JSON…" to onImport, "Load demo plan" to onDemo,
+            "Import .vibechitect / JSON…" to onImport, "Load demo plan" to onDemo,
             "Save version" to onSaveVersion, "History & restore…" to onHistory
         ))
         MenuButton(pal, "Edit", listOf(
@@ -156,7 +156,7 @@ fun MenuBar(
             "PDF sheet" to { onExport("PDF") }, "PNG image" to { onExport("PNG") },
             "SVG" to { onExport("SVG") }, "DXF (layered)" to { onExport("DXF") },
             "IFC (BIM)" to { onExport("IFC") }, "glTF (3D)" to { onExport("glTF") },
-            ".archivibe project" to { onExport("archivibe") }
+            ".vibechitect project" to { onExport("archivibe") }
         ))
         Spacer(Modifier.weight(1f))
         Row(Modifier.clip(RoundedCornerShape(10.dp)).background(pal.accentSoft)
@@ -185,7 +185,7 @@ fun MenuBar(
 @Composable
 fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () -> Unit) {
     Column(
-        Modifier.width(112.dp).fillMaxHeight().background(pal.panel).padding(8.dp),
+        Modifier.width(126.dp).fillMaxHeight().background(pal.panel).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
@@ -197,7 +197,7 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                 .forEach { t ->
                     val selected = t == tool
                     Column(
-                        Modifier.size(52.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.size(47.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (selected) pal.accentSoft else Color.Transparent)
                             .border(if (selected) 1.5.dp else 0.dp,
                                 if (selected) pal.accent else Color.Transparent, RoundedCornerShape(10.dp))
@@ -229,7 +229,7 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                 ) {
                     Text(t.glyph, color = pal.accent, fontSize = 16.sp)
                     Spacer(Modifier.width(7.dp))
-                    Text(t.label, color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(t.label, color = pal.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
                 Spacer(Modifier.height(4.dp))
             }

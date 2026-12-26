@@ -1,4 +1,4 @@
-package com.ohadapps.archivibe.core
+package com.ohadapps.vibechitect.core
 
 import java.util.UUID
 import kotlin.math.atan2

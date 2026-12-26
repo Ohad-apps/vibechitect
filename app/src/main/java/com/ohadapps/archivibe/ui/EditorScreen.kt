@@ -1,5 +1,5 @@
 
-package com.ohadapps.archivibe.ui
+package com.ohadapps.vibechitect.ui
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,46 +59,46 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.ohadapps.archivibe.BuildConfig
-import com.ohadapps.archivibe.ai.AiAction
-import com.ohadapps.archivibe.ai.NvidiaClient
-import com.ohadapps.archivibe.ai.applyAiActions
-import com.ohadapps.archivibe.ai.describeActions
-import com.ohadapps.archivibe.ai.localParseCommand
-import com.ohadapps.archivibe.ai.parseAiJson
-import com.ohadapps.archivibe.core.OpeningType
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.RoofType
-import com.ohadapps.archivibe.core.Room
-import com.ohadapps.archivibe.core.Vec2
-import com.ohadapps.archivibe.core.Wall
-import com.ohadapps.archivibe.core.addFloor
-import com.ohadapps.archivibe.core.addOpening
-import com.ohadapps.archivibe.core.addRoof
-import com.ohadapps.archivibe.core.addRoomRect
-import com.ohadapps.archivibe.core.addStair
-import com.ohadapps.archivibe.core.addWall
-import com.ohadapps.archivibe.core.bevelCorner
-import com.ohadapps.archivibe.core.deleteRoom
-import com.ohadapps.archivibe.core.deleteWall
-import com.ohadapps.archivibe.core.demoProject
-import com.ohadapps.archivibe.core.moveWall
-import com.ohadapps.archivibe.core.nearestCorner
-import com.ohadapps.archivibe.core.nearestWall
-import com.ohadapps.archivibe.core.newProject
-import com.ohadapps.archivibe.core.projectFromJson
-import com.ohadapps.archivibe.core.toJson
-import com.ohadapps.archivibe.core.validateProject
-import com.ohadapps.archivibe.core.wallLength
-import com.ohadapps.archivibe.data.ProjectStore
-import com.ohadapps.archivibe.data.SecureSettings
-import com.ohadapps.archivibe.export.exportArchivibe
-import com.ohadapps.archivibe.export.exportDxf
-import com.ohadapps.archivibe.export.exportGltf
-import com.ohadapps.archivibe.export.exportIfc
-import com.ohadapps.archivibe.export.exportPdf
-import com.ohadapps.archivibe.export.exportPng
-import com.ohadapps.archivibe.export.exportSvg
+import com.ohadapps.vibechitect.BuildConfig
+import com.ohadapps.vibechitect.ai.AiAction
+import com.ohadapps.vibechitect.ai.NvidiaClient
+import com.ohadapps.vibechitect.ai.applyAiActions
+import com.ohadapps.vibechitect.ai.describeActions
+import com.ohadapps.vibechitect.ai.localParseCommand
+import com.ohadapps.vibechitect.ai.parseAiJson
+import com.ohadapps.vibechitect.core.OpeningType
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.RoofType
+import com.ohadapps.vibechitect.core.Room
+import com.ohadapps.vibechitect.core.Vec2
+import com.ohadapps.vibechitect.core.Wall
+import com.ohadapps.vibechitect.core.addFloor
+import com.ohadapps.vibechitect.core.addOpening
+import com.ohadapps.vibechitect.core.addRoof
+import com.ohadapps.vibechitect.core.addRoomRect
+import com.ohadapps.vibechitect.core.addStair
+import com.ohadapps.vibechitect.core.addWall
+import com.ohadapps.vibechitect.core.bevelCorner
+import com.ohadapps.vibechitect.core.deleteRoom
+import com.ohadapps.vibechitect.core.deleteWall
+import com.ohadapps.vibechitect.core.demoProject
+import com.ohadapps.vibechitect.core.moveWall
+import com.ohadapps.vibechitect.core.nearestCorner
+import com.ohadapps.vibechitect.core.nearestWall
+import com.ohadapps.vibechitect.core.newProject
+import com.ohadapps.vibechitect.core.projectFromJson
+import com.ohadapps.vibechitect.core.toJson
+import com.ohadapps.vibechitect.core.validateProject
+import com.ohadapps.vibechitect.core.wallLength
+import com.ohadapps.vibechitect.data.ProjectStore
+import com.ohadapps.vibechitect.data.SecureSettings
+import com.ohadapps.vibechitect.export.exportArchivibe
+import com.ohadapps.vibechitect.export.exportDxf
+import com.ohadapps.vibechitect.export.exportGltf
+import com.ohadapps.vibechitect.export.exportIfc
+import com.ohadapps.vibechitect.export.exportPdf
+import com.ohadapps.vibechitect.export.exportPng
+import com.ohadapps.vibechitect.export.exportSvg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -231,7 +231,7 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?) {
                                 entry = zip.nextEntry
                             }
                         }
-                        found ?: error("No model.json in .archivibe file")
+                        found ?: error("No model.json in .vibechitect file")
                     } else bytes.decodeToString()
                     projectFromJson(json)
                 }.onSuccess { imported ->
@@ -251,7 +251,7 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?) {
             "DXF" -> PendingExport("$base.dxf") { exportDxf(project).toByteArray() }
             "IFC" -> PendingExport("$base.ifc") { exportIfc(project).toByteArray() }
             "glTF" -> PendingExport("$base.gltf") { exportGltf(project).toByteArray() }
-            else -> PendingExport("$base.archivibe") { exportArchivibe(project) }
+            else -> PendingExport("$base.vibechitect") { exportArchivibe(project) }
         }
         pendingExport = pending
         exportLauncher.launch(pending.fileName)
@@ -269,7 +269,7 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?) {
         val key = settings.apiKey()
         if (key.isBlank()) {
             messages.add(ChatMsg(false,
-                "No NVIDIA API key yet. Add it in Settings (⚙), or try: \"create a square 4x5 meters\", \"הוסף קומה\", \"cut 1m in the middle for door\"."))
+                "No NVIDIA API key yet. Add it in Settings (⚙), or try: \"create a square 4x5 meters\", \"add a floor\", \"cut 1m in the middle for door\"."))
             return
         }
         aiBusy = true

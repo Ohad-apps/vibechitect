@@ -1,8 +1,8 @@
-package com.ohadapps.archivibe.export
+package com.ohadapps.vibechitect.export
 
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.RoofType
-import com.ohadapps.archivibe.core.wallLength
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.RoofType
+import com.ohadapps.vibechitect.core.wallLength
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
@@ -305,7 +305,7 @@ private class GltfWriter(private val name: String) {
         }
         val root = JSONObject()
             .put("asset", JSONObject().put("version", "2.0")
-                .put("generator", "ArchiVibe AI"))
+                .put("generator", "Vibechitect"))
             .put("scene", 0)
             .put("scenes", JSONArray().put(
                 JSONObject().put("name", name)

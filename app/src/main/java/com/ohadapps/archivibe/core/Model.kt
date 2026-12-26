@@ -1,7 +1,7 @@
-package com.ohadapps.archivibe.core
+package com.ohadapps.vibechitect.core
 
 /**
- * Core data model for ArchiVibe AI.
+ * Core data model for Vibechitect.
  *
  * All lengths, coordinates and elevations are in metres. Coordinates are
  * plan-view (2D) positions on a floor; a floor's [Floor.elevationM] lifts

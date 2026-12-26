@@ -1,16 +1,16 @@
-package com.ohadapps.archivibe
+package com.ohadapps.vibechitect
 
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.RoofType
-import com.ohadapps.archivibe.core.Vec2
-import com.ohadapps.archivibe.core.addFloor
-import com.ohadapps.archivibe.core.addRoof
-import com.ohadapps.archivibe.core.addStair
-import com.ohadapps.archivibe.core.demoProject
-import com.ohadapps.archivibe.export.exportDxf
-import com.ohadapps.archivibe.export.exportGltf
-import com.ohadapps.archivibe.export.exportIfc
-import com.ohadapps.archivibe.export.exportSvg
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.RoofType
+import com.ohadapps.vibechitect.core.Vec2
+import com.ohadapps.vibechitect.core.addFloor
+import com.ohadapps.vibechitect.core.addRoof
+import com.ohadapps.vibechitect.core.addStair
+import com.ohadapps.vibechitect.core.demoProject
+import com.ohadapps.vibechitect.export.exportDxf
+import com.ohadapps.vibechitect.export.exportGltf
+import com.ohadapps.vibechitect.export.exportIfc
+import com.ohadapps.vibechitect.export.exportSvg
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -94,7 +94,7 @@ class ExportModuleTest {
 
     @Test
     fun exportsSurviveEmptyProject() {
-        val p = com.ohadapps.archivibe.core.newProject("Empty")
+        val p = com.ohadapps.vibechitect.core.newProject("Empty")
         assertTrue(exportSvg(p).contains("</svg>"))
         assertTrue(exportDxf(p).contains("EOF"))
         assertTrue(exportIfc(p).contains("IFCPROJECT("))

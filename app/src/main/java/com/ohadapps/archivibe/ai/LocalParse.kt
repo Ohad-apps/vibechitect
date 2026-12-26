@@ -1,7 +1,7 @@
-package com.ohadapps.archivibe.ai
+package com.ohadapps.vibechitect.ai
 
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.wallLength
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.wallLength
 
 /**
  * Deterministic offline command parser (Hebrew + English) for the common

@@ -1,9 +1,9 @@
-package com.ohadapps.archivibe.export
+package com.ohadapps.vibechitect.export
 
-import com.ohadapps.archivibe.core.OpeningType
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.Vec2
-import com.ohadapps.archivibe.core.wallLength
+import com.ohadapps.vibechitect.core.OpeningType
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.Vec2
+import com.ohadapps.vibechitect.core.wallLength
 import kotlin.math.max
 
 /**
@@ -18,10 +18,10 @@ fun exportIfc(p: Project): String {
     val ts = (p.updatedAt / 1000L).coerceAtLeast(0L)
 
     // Owner history.
-    val org = step.add("IFCORGANIZATION(\$,'ArchiVibe AI',\$,\$,\$)")
-    val person = step.add("IFCPERSON(\$,\$,'ArchiVibe User',\$,\$,\$,\$,\$)")
+    val org = step.add("IFCORGANIZATION(\$,'Vibechitect',\$,\$,\$)")
+    val person = step.add("IFCPERSON(\$,\$,'Vibechitect User',\$,\$,\$,\$,\$)")
     val personOrg = step.add("IFCPERSONANDORGANIZATION(#$person,#$org,\$)")
-    val app = step.add("IFCAPPLICATION(#$org,'1.0','ArchiVibe AI','ArchiVibeAI')")
+    val app = step.add("IFCAPPLICATION(#$org,'1.0','Vibechitect','VibechitectAI')")
     val owner = step.add(
         "IFCOWNERHISTORY(#$personOrg,#$app,\$,.ADDED.,\$,\$,\$,$ts)"
     )
@@ -162,7 +162,7 @@ fun exportIfc(p: Project): String {
         appendLine("FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');")
         appendLine(
             "FILE_NAME('${step.str(p.name)}.ifc','2026-01-01T00:00:00'," +
-                "('ArchiVibe AI'),('ArchiVibe AI'),'ArchiVibe AI','ArchiVibe AI','');"
+                "('Vibechitect'),('Vibechitect'),'Vibechitect','Vibechitect','');"
         )
         appendLine("FILE_SCHEMA(('IFC4'));")
         appendLine("ENDSEC;")

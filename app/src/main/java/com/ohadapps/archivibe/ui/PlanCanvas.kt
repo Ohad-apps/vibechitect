@@ -1,5 +1,5 @@
 
-package com.ohadapps.archivibe.ui
+package com.ohadapps.vibechitect.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -19,14 +19,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
-import com.ohadapps.archivibe.core.OpeningType
-import com.ohadapps.archivibe.core.Project
-import com.ohadapps.archivibe.core.Vec2
-import com.ohadapps.archivibe.core.nearestCorner
-import com.ohadapps.archivibe.core.nearestWall
-import com.ohadapps.archivibe.core.roomArea
-import com.ohadapps.archivibe.core.snapValue
-import com.ohadapps.archivibe.core.wallLength
+import com.ohadapps.vibechitect.core.OpeningType
+import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.Vec2
+import com.ohadapps.vibechitect.core.nearestCorner
+import com.ohadapps.vibechitect.core.nearestWall
+import com.ohadapps.vibechitect.core.roomArea
+import com.ohadapps.vibechitect.core.snapValue
+import com.ohadapps.vibechitect.core.wallLength
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
