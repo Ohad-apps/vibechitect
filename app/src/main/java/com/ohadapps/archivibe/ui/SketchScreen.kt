@@ -529,6 +529,7 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
                             }
                         }
                     }
+                )
             }
 
             Spacer(Modifier.height(10.dp))
