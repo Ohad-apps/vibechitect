@@ -208,9 +208,8 @@ fun ThreeDCanvas(
         Canvas(
             Modifier.fillMaxSize()
                 .pointerInput(Unit) {
-                    detectTransformGestures(
-                        onGestureStart = { flight?.cancel() }
-                    ) { _, pan, zoom, _ ->
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        flight?.cancel()
                         onCameraChange(
                             clampCamera(
                                 CameraState(
