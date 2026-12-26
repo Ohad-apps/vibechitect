@@ -179,18 +179,18 @@ fun ThreeDCanvas(
     project: Project,
     palette: Palette,
     modifier: Modifier = Modifier,
-    initialPreset: CameraPreset = CameraPreset.ISOMETRIC
+    camera: CameraState,
+    selectedPreset: CameraPreset?,
+    onCameraChange: (CameraState, CameraPreset?) -> Unit
 ) {
-    var camera by remember { mutableStateOf(initialPreset.state()) }
-    var selectedPreset by remember { mutableStateOf<CameraPreset?>(initialPreset) }
     val scope = rememberCoroutineScope()
     var flight by remember { mutableStateOf<Job?>(null) }
 
     fun flyTo(preset: CameraPreset) {
-        selectedPreset = preset
         flight?.cancel()
         val from = camera
         val to = preset.state()
+        onCameraChange(from, preset)
         flight = scope.launch {
             val durationMs = 650L
             var startMs = -1L
@@ -198,7 +198,7 @@ fun ThreeDCanvas(
                 val now = withFrameMillis { it }
                 if (startMs < 0) startMs = now
                 val t = ((now - startMs).toDouble() / durationMs).coerceIn(0.0, 1.0)
-                camera = lerpCamera(from, to, easeInOutCubic(t))
+                onCameraChange(lerpCamera(from, to, easeInOutCubic(t)), preset)
                 if (t >= 1.0) break
             }
         }
@@ -209,17 +209,17 @@ fun ThreeDCanvas(
             Modifier.fillMaxSize()
                 .pointerInput(Unit) {
                     detectTransformGestures(
-                        onGestureStart = {
-                            flight?.cancel()
-                            selectedPreset = null
-                        }
+                        onGestureStart = { flight?.cancel() }
                     ) { _, pan, zoom, _ ->
-                        camera = clampCamera(
-                            CameraState(
-                                yawRad = camera.yawRad + pan.x * 0.008,
-                                pitchRad = camera.pitchRad + pan.y * 0.006,
-                                zoom = camera.zoom * zoom
-                            )
+                        onCameraChange(
+                            clampCamera(
+                                CameraState(
+                                    yawRad = camera.yawRad + pan.x * 0.008,
+                                    pitchRad = camera.pitchRad + pan.y * 0.006,
+                                    zoom = camera.zoom * zoom
+                                )
+                            ),
+                            null
                         )
                     }
                 }

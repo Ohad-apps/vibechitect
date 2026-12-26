@@ -21,4 +21,5 @@ java -cp /tmp/vibe-test/classes:$TC/json.jar:$TC/junit.jar:$TC/hamcrest.jar:$HOM
   com.ohadapps.vibechitect.ExportModuleTest \
   com.ohadapps.vibechitect.ProCadTest \
   com.ohadapps.vibechitect.SketchEngineTest \
-  com.ohadapps.vibechitect.CameraEraserRenderTest
+  com.ohadapps.vibechitect.CameraEraserRenderTest \
+  com.ohadapps.vibechitect.ImproveSpatialTest

@@ -113,59 +113,120 @@ val CURATED_MODELS = listOf(
     "thinkingmachines/inkling-2-small"
 )
 
+/** Result of an Improve call: reply + whether an image was used + notice. */
+data class ImproveOutcome(
+    val reply: String,
+    val usedImage: Boolean,
+    val notice: String? = null
+)
+
+private class ImproveHttpException(val code: Int, val body: String, message: String) :
+    Exception(message)
+
 /**
- * Vision call for sketch interpretation: the sketch image (PNG base64) plus
- * a text instruction go to a vision-language model (default Nemotron 3.5
- * Super VL). The model must answer with the same closed action JSON as
- * [NvidiaClient.ask]; the caller previews before applying. No fallback:
- * a text-only model or a down endpoint fails visibly with its reason.
+ * Improve call. The default payload is text: the instruction plus the
+ * structured spatial description of the sketch and local model
+ * ([buildSpatialDescription] — coordinates, walls, rooms, openings,
+ * dimensions, compass directions), so Improve works with whatever chat
+ * model the user picked in Settings, vision-capable or not.
+ *
+ * The sketch image is attached only when the model is a verified
+ * vision model ([isVerifiedVisionModel]). If that model still rejects
+ * the image, the call is retried text-only and the switch is reported
+ * in [ImproveOutcome.notice] — visible, never silent. Auth, rate-limit
+ * and server failures do not retry; they surface with their reason.
  */
-suspend fun NvidiaClient.askVision(
+suspend fun NvidiaClient.askImprove(
     apiKey: String,
     model: String,
     project: Project,
     instruction: String,
-    sketchPngBase64: String,
-    log: ActionLog? = null
-): Result<String> = withContext(Dispatchers.IO) {
+    spatialDescription: String,
+    sketchPngBase64: String? = null
+): Result<ImproveOutcome> = withContext(Dispatchers.IO) {
     runCatching {
-        val userContent = JSONArray()
-            .put(JSONObject().put("type", "text").put("text", instruction))
+        val text = instruction +
+            "\n\nStructured spatial description of the sketch and the " +
+            "local model (JSON, metres, x east / y north):\n" +
+            spatialDescription
+        val attachImage = !sketchPngBase64.isNullOrBlank() &&
+            isVerifiedVisionModel(model)
+        if (!attachImage) {
+            val reply = improveChat(apiKey, model, project, text, null)
+            return@runCatching ImproveOutcome(
+                reply, usedImage = false,
+                notice = "Sent as structured text description — " +
+                    "${model.substringAfterLast('/')} does not need to read an image."
+            )
+        }
+        try {
+            val reply = improveChat(apiKey, model, project, text, sketchPngBase64)
+            ImproveOutcome(reply, usedImage = true)
+        } catch (e: ImproveHttpException) {
+            if (!isImageRejection(e.code, e.body)) throw e
+            val reply = improveChat(apiKey, model, project, text, null)
+            ImproveOutcome(
+                reply, usedImage = false,
+                notice = "${model.substringAfterLast('/')} rejected the sketch " +
+                    "image (HTTP ${e.code}) — retried with the structured " +
+                    "text description only."
+            )
+        }
+    }
+}
+
+private fun improveChat(
+    apiKey: String,
+    model: String,
+    project: Project,
+    text: String,
+    sketchPngBase64: String?
+): String {
+    val userContent: Any = if (sketchPngBase64.isNullOrBlank()) {
+        text
+    } else {
+        JSONArray()
+            .put(JSONObject().put("type", "text").put("text", text))
             .put(
                 JSONObject().put("type", "image_url").put(
                     "image_url",
                     JSONObject().put("url", "data:image/png;base64,$sketchPngBase64")
                 )
             )
-        val body = JSONObject()
-            .put("model", model)
-            .put("temperature", 0.1)
-            .put("max_tokens", 1200)
-            .put(
-                "messages", JSONArray()
-                    .put(JSONObject().put("role", "system").put("content", buildSystemPrompt(project, log)))
-                    .put(JSONObject().put("role", "user").put("content", userContent))
-            )
-        val req = Request.Builder()
-            .url("https://integrate.api.nvidia.com/v1/chat/completions")
-            .header("Authorization", "Bearer $apiKey")
-            .header("Content-Type", "application/json")
-            .post(body.toString().toRequestBody("application/json".toMediaType()))
-            .build()
-        client.newCall(req).execute().use { resp ->
-            val text = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) {
-                val hint = when (resp.code) {
-                    401, 403 -> "API key rejected"
-                    429 -> "Rate limited by NVIDIA, wait and retry"
-                    in 500..599 -> "NVIDIA endpoint error, retry"
-                    else -> "NVIDIA request failed"
-                }
-                error("$hint (HTTP ${resp.code}). The selected model may not accept images — Nemotron 3.5 Super VL does.")
+    }
+    val body = JSONObject()
+        .put("model", model)
+        .put("temperature", 0.1)
+        .put("max_tokens", 1200)
+        .put(
+            "messages", JSONArray()
+                .put(JSONObject().put("role", "system")
+                    .put("content", buildSystemPrompt(project)))
+                .put(JSONObject().put("role", "user").put("content", userContent))
+        )
+    val req = Request.Builder()
+        .url("https://integrate.api.nvidia.com/v1/chat/completions")
+        .header("Authorization", "Bearer $apiKey")
+        .header("Content-Type", "application/json")
+        .post(body.toString().toRequestBody("application/json".toMediaType()))
+        .build()
+    NvidiaClient.client.newCall(req).execute().use { resp ->
+        val responseText = resp.body?.string().orEmpty()
+        if (!resp.isSuccessful) {
+            val hint = when (resp.code) {
+                401, 403 -> "API key rejected"
+                404 -> "Model $model not available on this account"
+                429 -> "Rate limited by NVIDIA, wait and retry"
+                in 500..599 -> "NVIDIA endpoint error, retry"
+                else -> "NVIDIA request failed"
             }
-            JSONObject(text).getJSONArray("choices").getJSONObject(0)
-                .getJSONObject("message").getString("content")
+            throw ImproveHttpException(
+                resp.code, responseText.take(600),
+                "$hint (HTTP ${resp.code})"
+            )
         }
+        return JSONObject(responseText).getJSONArray("choices").getJSONObject(0)
+            .getJSONObject("message").getString("content")
     }
 }
 

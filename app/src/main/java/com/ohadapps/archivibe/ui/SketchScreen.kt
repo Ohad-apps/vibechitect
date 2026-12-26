@@ -80,7 +80,9 @@ import com.ohadapps.vibechitect.ai.RenderLight
 import com.ohadapps.vibechitect.ai.RenderStyle
 import com.ohadapps.vibechitect.ai.RenderView
 import com.ohadapps.vibechitect.ai.applyAiActions
-import com.ohadapps.vibechitect.ai.askVision
+import com.ohadapps.vibechitect.ai.askImprove
+import com.ohadapps.vibechitect.ai.buildSpatialDescription
+import com.ohadapps.vibechitect.ai.isVerifiedVisionModel
 import com.ohadapps.vibechitect.ai.buildRenderPrompt
 import com.ohadapps.vibechitect.ai.describeActions
 import com.ohadapps.vibechitect.ai.parseAiJson
@@ -205,6 +207,18 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
         )
     }
     var eraserCursor by remember { mutableStateOf<Offset?>(null) }
+    // Live 3D camera, hoisted so Improve can describe the current view
+    // (position, angle, visible facades) in the spatial description.
+    val initialCameraPreset = when (startScreen) {
+        "camera-top" -> CameraPreset.TOP
+        "camera-front" -> CameraPreset.FRONT
+        "camera-side" -> CameraPreset.SIDE
+        "camera-corner" -> CameraPreset.CORNER
+        "camera-eye" -> CameraPreset.EYE_LEVEL
+        else -> CameraPreset.ISOMETRIC
+    }
+    var camera by remember { mutableStateOf(initialCameraPreset.state()) }
+    var cameraPreset by remember { mutableStateOf<CameraPreset?>(initialCameraPreset) }
 
     var showSettings by remember { mutableStateOf(startScreen == "settings") }
     var showModels by remember { mutableStateOf(startScreen == "models") }
@@ -214,14 +228,14 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
     var improveHint by remember { mutableStateOf("") }
     var aiBusy by remember { mutableStateOf(false) }
     var aiPreview by remember {
-        mutableStateOf<Pair<List<AiAction>, Project>?>(
+        mutableStateOf<Triple<List<AiAction>, Project, String?>?>(
             if (startScreen == "ai") {
                 val actions = listOf(
                     AiAction("add_window", mapOf("wall_index" to 4.0, "width" to 1.8)),
                     AiAction("add_window", mapOf("wall_index" to 6.0, "width" to 1.2))
                 )
                 applyAiActions(initial.project, actions).getOrNull()
-                    ?.let { actions to it }
+                    ?.let { Triple(actions, it, null) }
             } else null
         )
     }
@@ -310,37 +324,62 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
         if (strokes.isEmpty()) { status = "Sketch something first"; return }
         showImprove = false
         aiBusy = true
-        status = "Asking ${modelName.substringAfterLast('/')} to read your sketch…"
+        // Structured text by default: any model picked in Settings works,
+        // vision or not. The sketch image is attached only for a verified
+        // vision model, and a rejection retries text-only, visibly.
+        val visionModel = isVerifiedVisionModel(modelName)
+        status = if (visionModel) {
+            "Asking ${modelName.substringAfterLast('/')} to improve the plan " +
+                "(structured description + sketch image)…"
+        } else {
+            "Asking ${modelName.substringAfterLast('/')} to improve the plan " +
+                "(structured text description, no image needed)…"
+        }
         val strokesAtSend = strokes.toList()
         val projectAtSend = project
+        val summaryAtSend = summary
         val hint = improveHint.trim()
         scope.launch {
-            val png64 = withContext(Dispatchers.IO) { sketchPngBase64(strokesAtSend) }
+            val cameraAtSend = camera
+            val cameraPresetAtSend = cameraPreset
+            val spatial = withContext(Dispatchers.IO) {
+                buildSpatialDescription(
+                    projectAtSend, strokesAtSend, summaryAtSend,
+                    cameraAtSend, cameraPresetAtSend
+                )
+            }
+            val png64 = if (visionModel) {
+                withContext(Dispatchers.IO) { sketchPngBase64(strokesAtSend) }
+            } else null
             val instruction = buildString {
                 append(
-                    "This image is a freehand architectural sketch on a 0.5 m grid " +
+                    "Improve this freehand architectural sketch on a 0.5 m grid " +
                         "(x east, y north). The local engine already interpreted it as: " +
-                        "${summary.roomCount} room(s), ${summary.wallCount} walls, " +
-                        "${fmt(summary.totalAreaM2)} m². Improve the interpretation: " +
-                        "add doors and windows where a person would expect them, " +
-                        "complete any wall the sketch clearly intends but the local " +
-                        "engine missed, and keep every size realistic. Do not delete " +
-                        "rooms. Prefer add_door/add_window with room+direction."
+                        "${summaryAtSend.roomCount} room(s), ${summaryAtSend.wallCount} walls, " +
+                        "${fmt(summaryAtSend.totalAreaM2)} m². The structured spatial " +
+                        "description below gives exact coordinates, walls, rooms, " +
+                        "openings, dimensions and compass directions — trust it over " +
+                        "any image. Add doors and windows where a person would expect " +
+                        "them, complete any wall the sketch clearly intends but the " +
+                        "local engine missed, and keep every size realistic. Do not " +
+                        "delete rooms. Prefer add_door/add_window with room+direction."
                 )
                 if (hint.isNotBlank()) append(" The user adds: \"$hint\"")
             }
-            NvidiaClient.askVision(key, modelName, projectAtSend, instruction, png64)
-                .onSuccess { reply ->
+            NvidiaClient.askImprove(
+                key, modelName, projectAtSend, instruction, spatial, png64
+            )
+                .onSuccess { outcome ->
                     aiBusy = false
                     if (strokes.toList() != strokesAtSend) {
                         status = "Sketch changed while the model was thinking — run Improve again"
                         return@onSuccess
                     }
-                    parseAiJson(reply)
+                    parseAiJson(outcome.reply)
                         .onSuccess { actions ->
                             applyAiActions(project, actions)
                                 .onSuccess { preview ->
-                                    aiPreview = actions to preview
+                                    aiPreview = Triple(actions, preview, outcome.notice)
                                     status = "AI preview ready — approve or reject"
                                 }
                                 .onFailure { status = "⚠ AI edit did not fit the plan: ${it.message}" }
@@ -679,13 +718,11 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
                 Box(Modifier.fillMaxSize()) {
                     ThreeDCanvas(
                         project, pal, Modifier.fillMaxSize(),
-                        initialPreset = when (startScreen) {
-                            "camera-top" -> CameraPreset.TOP
-                            "camera-front" -> CameraPreset.FRONT
-                            "camera-side" -> CameraPreset.SIDE
-                            "camera-corner" -> CameraPreset.CORNER
-                            "camera-eye" -> CameraPreset.EYE_LEVEL
-                            else -> CameraPreset.ISOMETRIC
+                        camera = camera,
+                        selectedPreset = cameraPreset,
+                        onCameraChange = { newCamera, preset ->
+                            camera = newCamera
+                            cameraPreset = preset
                         }
                     )
                     if (project.walls.isEmpty()) EmptyHint(pal, "…and the 3D model rises here, live")
@@ -727,10 +764,16 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
             text = {
                 Column {
                     Text(
-                        "Sends your sketch image + the local interpretation to " +
-                            "${modelName} (NVIDIA). It suggests doors, windows and " +
-                            "missing walls; you preview and approve before anything " +
-                            "changes. Sketching itself never waits for the model.",
+                        "Sends a structured description of your sketch and the " +
+                            "local model (coordinates, walls, rooms, openings, " +
+                            "dimensions, compass directions and the current 3D " +
+                            "camera view) to ${modelName} " +
+                            "(NVIDIA) — no image reading needed, so any model " +
+                            "you pick in Settings works. A sketch image is " +
+                            "attached only for verified vision models. It " +
+                            "suggests doors, windows and missing walls; you " +
+                            "preview and approve before anything changes. " +
+                            "Sketching itself never waits for the model.",
                         fontSize = 13.sp, color = pal.muted
                     )
                     Spacer(Modifier.height(10.dp))
@@ -757,13 +800,17 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
             dismissButton = { TextButton(onClick = { showImprove = false }) { Text("Cancel") } }
         )
     }
-    aiPreview?.let { (actions, preview) ->
+    aiPreview?.let { (actions, preview, improveNotice) ->
         AlertDialog(
             onDismissRequest = { aiPreview = null; status = "AI preview rejected — plan unchanged" },
             title = { Text("AI preview — approve?") },
             text = {
                 Column {
                     Text(describeActions(actions), fontSize = 13.5.sp, color = pal.text)
+                    improveNotice?.let {
+                        Spacer(Modifier.height(6.dp))
+                        Text(it, fontSize = 12.sp, color = pal.muted)
+                    }
                     Spacer(Modifier.height(10.dp))
                     Box(
                         Modifier.fillMaxWidth().height(240.dp)

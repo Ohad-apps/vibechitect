@@ -77,6 +77,32 @@ not a physically accurate render.
   probe** GitHub Actions workflow (it prints only model, HTTP status
   and finish reason; the key is never printed).
 
+## Improve: structured spatial description (no image needed)
+
+Improve used to send the sketch image, which broke whenever the
+selected model could not read images. Now it sends text by default: a
+structured JSON description of the sketch and the local model —
+
+- the **XY coordinate graph**: origin `[0, 0]`, +x east, +y north,
+  +z up, compass mapping, 0.5 m grid;
+- every **room** (name, polygon, centroid, size, area, boundary walls
+  grouped by compass side), every **wall** (from/to/midpoint XY,
+  length, direction it runs, thickness, type) and every **opening**
+  (centre XY, offset, width, height, sill), overall dimensions, and
+  the raw sketch strokes;
+- the **current 3D camera**: preset or free orbit, eye position XY and
+  height, looking direction and compass bearing, elevation angle,
+  zoom, orthographic projection, screen-right/left as XY vectors,
+  visible facades, walls on the camera side, and rooms ordered
+  left-to-right and near-to-far on screen — so "the wall on the left"
+  or "towards me" resolves correctly from any angle.
+
+Any chat model picked in Settings can Improve; the sketch image is
+attached only for verified vision models (Nemotron 3.5 Super VL), and
+if that model rejects the image, Improve retries with the text
+description only and shows a notice in the preview. Nothing applies
+without your approval.
+
 ## Still there
 
 Improve with Nemotron 3.5 Super VL (preview + approve), model picker

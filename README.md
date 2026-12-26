@@ -35,11 +35,19 @@ while the pen is still moving.
   at T-junctions, and rooms are found as faces of the wall graph
   (L-shapes and shared walls included). All on-device, instantly, with
   **no API key and no waiting**.
-- **✦ Improve (NVIDIA)** — with your own NVIDIA key, the sketch image
-  plus the local interpretation go to **Nemotron 3.5 Super VL** (default)
-  or another model you pick. It suggests doors, windows and missing
-  walls; you see a preview and approve or reject. Nothing applies
-  silently, and sketching never blocks on the model.
+- **✦ Improve (NVIDIA)** — with your own NVIDIA key, Improve sends a
+  **structured spatial description** of the sketch and local model:
+  an XY coordinate graph (origin, +x east, +y north), every wall, room
+  and opening positioned in XY with dimensions and compass sides, plus
+  the current 3D camera (eye position, bearing, elevation, projection,
+  visible facades, screen left/right in XY) so view-relative commands
+  work from any angle. No image reading is required, so **any model
+  you pick in Settings works** (default Nemotron 3.5 Super VL). The
+  sketch image is attached only for verified vision models; if such a
+  model rejects it, Improve retries text-only and tells you. It
+  suggests doors, windows and missing walls; you see a preview and
+  approve or reject. Nothing applies silently, and sketching never
+  blocks on the model.
 - **Render (AI illustration)** — a detailed prompt is built from the
   parametric model (footprint, room sizes, materials, openings, roof,
   style, view, light) and sent to an NVIDIA **FLUX** image model with
