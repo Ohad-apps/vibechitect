@@ -169,50 +169,100 @@ suspend fun NvidiaClient.askVision(
     }
 }
 
+/** A finished render plus, when a retired model was switched, the notice. */
+data class RenderOutcome(
+    val bytes: ByteArray,
+    val modelUsed: RenderModel,
+    val switchNotice: String? = null
+)
+
+private class RenderHttpException(val code: Int, message: String) : Exception(message)
+
 /**
  * AI render: sends [prompt] (built from the CAD model by [buildRenderPrompt])
- * to an NVIDIA FLUX image model and returns the JPEG bytes. This is an
- * illustration, not a physical render — the UI labels it as such. Failures
- * surface with their HTTP reason; there is no silent fallback model.
+ * to an NVIDIA FLUX image model and returns the image bytes. This is an
+ * illustration, not a physical render — the UI labels it as such.
+ *
+ * Retirement handling: FLUX.1-dev/schnell reached end of life on
+ * 2026-12-06 and answer HTTP 410 Gone. If the selected model answers
+ * 410/404 (retired or not on the account), the next live model is tried
+ * and the switch is reported in [RenderOutcome.switchNotice] so the UI
+ * can show it and update the model choice — never a silent fallback.
+ * Any other failure (key, rate limit, content filter, server error)
+ * stops with its reason and no model switch.
  */
 suspend fun NvidiaClient.renderImage(
     apiKey: String,
     renderModel: RenderModel,
-    prompt: String,
-    seed: Int = 42
-): Result<ByteArray> = withContext(Dispatchers.IO) {
+    prompt: String
+): Result<RenderOutcome> = withContext(Dispatchers.IO) {
     runCatching {
-        val body = JSONObject()
-            .put("prompt", prompt)
-            .put("width", 1344)
-            .put("height", 768)
-            .put("steps", renderModel.steps)
-            .put("seed", seed)
-        val req = Request.Builder()
-            .url("https://ai.api.nvidia.com/v1/genai/${renderModel.id}")
-            .header("Authorization", "Bearer $apiKey")
-            .header("Accept", "application/json")
-            .header("Content-Type", "application/json")
-            .post(body.toString().toRequestBody("application/json".toMediaType()))
-            .build()
-        val renderClient = OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(180, TimeUnit.SECONDS)
-            .build()
-        renderClient.newCall(req).execute().use { resp ->
-            val text = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) {
-                val hint = when (resp.code) {
-                    401, 403 -> "API key rejected for image models"
-                    404 -> "Image model ${renderModel.id} not available on this account"
-                    422 -> "Image model rejected the request parameters"
-                    429 -> "Rate limited by NVIDIA, wait and retry"
-                    in 500..599 -> "NVIDIA image endpoint error, retry"
-                    else -> "NVIDIA image request failed"
+        val order = renderFallbackOrder(renderModel)
+        var switchFrom: Pair<RenderModel, String>? = null
+        var lastError: Exception? = null
+        for (model in order) {
+            try {
+                val bytes = renderOnce(apiKey, model, prompt)
+                val notice = switchFrom?.let { (from, reason) ->
+                    if (reason == "filtered") {
+                        "${from.label} was blocked by NVIDIA's content filter " +
+                            "(CONTENT_FILTERED) — rendered with ${model.label} instead."
+                    } else {
+                        renderSwitchNotice(from, model, reason.toInt())
+                    }
                 }
-                error("$hint (HTTP ${resp.code})")
+                return@runCatching RenderOutcome(bytes, model, notice)
+            } catch (e: RenderHttpException) {
+                if (isRetiredImageModel(e.code) && model != order.last()) {
+                    switchFrom = model to e.code.toString()
+                    lastError = e
+                    continue
+                }
+                throw e
+            } catch (e: RenderContentFilteredException) {
+                if (model != order.last()) {
+                    switchFrom = model to "filtered"
+                    lastError = e
+                    continue
+                }
+                throw IllegalStateException(RENDER_FILTERED_MESSAGE)
             }
-            android.util.Base64.decode(parseRenderResponse(text), android.util.Base64.DEFAULT)
         }
+        throw lastError ?: IllegalStateException("No image model available")
+    }
+}
+
+private fun renderOnce(apiKey: String, model: RenderModel, prompt: String): ByteArray {
+    val req = Request.Builder()
+        .url("https://ai.api.nvidia.com/v1/genai/${model.id}")
+        .header("Authorization", "Bearer $apiKey")
+        .header("Accept", "application/json")
+        .header("Content-Type", "application/json")
+        .post(
+            renderRequestBody(model, prompt).toString()
+                .toRequestBody("application/json".toMediaType())
+        )
+        .build()
+    val renderClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(180, TimeUnit.SECONDS)
+        .build()
+    renderClient.newCall(req).execute().use { resp ->
+        val text = resp.body?.string().orEmpty()
+        if (!resp.isSuccessful) {
+            val hint = when (resp.code) {
+                401, 403 -> "API key rejected for image models"
+                404 -> "Image model ${model.id} not available on this account"
+                410 -> "Image model ${model.id} is retired on NVIDIA (end of life)"
+                422 -> "Image model ${model.id} rejected the request parameters"
+                429 -> "Rate limited by NVIDIA, wait and retry"
+                in 500..599 -> "NVIDIA image endpoint error, retry"
+                else -> "NVIDIA image request failed"
+            }
+            throw RenderHttpException(resp.code, "$hint (HTTP ${resp.code})")
+        }
+        return android.util.Base64.decode(
+            parseRenderResponse(text), android.util.Base64.DEFAULT
+        )
     }
 }

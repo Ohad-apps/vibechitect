@@ -36,5 +36,5 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk vibechitect.apk
           gh release create "apk-${{ github.run_number }}" vibechitect.apk \
             --title "Vibechitect 0.2.${{ github.run_number }} (apk-${{ github.run_number }})" \
-            --notes "Vibechitect — one-tool sketching for Android tablets: sketch freehand on a grid, watch the clean plan + 3D build live beside it. Local engine, no key needed; NVIDIA Nemotron Super VL improves interpretation, FLUX renders an AI illustration. Export PDF/PNG/SVG/DXF/IFC/glTF." \
+            --notes "Vibechitect — one-tool sketching for Android tablets: sketch freehand on a grid, watch the clean plan + 3D build live beside it. 3D camera presets (Top/Front/Side/Isometric/Corner/Eye-level) with free orbit + pinch zoom. Partial eraser with thickness levels (S 0.5m / M 1m / L 1.5m / XL 2.5m) cuts only where it passes; pen eraser uses the same thickness. Local engine, no key needed; NVIDIA Nemotron Super VL improves interpretation; Render uses live FLUX.2-klein-4b / FLUX.3-image-klein (FLUX.1 retired, HTTP 410, visible switch). Export PDF/PNG/SVG/DXF/IFC/glTF." \
             || gh release upload "apk-${{ github.run_number }}" vibechitect.apk --clobber

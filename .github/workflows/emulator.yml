@@ -77,6 +77,26 @@ jobs:
             sleep 8
             adb shell screencap -p /sdcard/vibechitect_ai.png
             adb pull /sdcard/vibechitect_ai.png vibechitect_ai.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen camera-top
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_camera_top.png
+            adb pull /sdcard/vibechitect_camera_top.png vibechitect_camera_top.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen camera-front
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_camera_front.png
+            adb pull /sdcard/vibechitect_camera_front.png vibechitect_camera_front.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen camera-eye
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_camera_eye.png
+            adb pull /sdcard/vibechitect_camera_eye.png vibechitect_camera_eye.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --es screen eraser
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_eraser.png
+            adb pull /sdcard/vibechitect_eraser.png vibechitect_eraser.png
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -91,4 +111,8 @@ jobs:
             vibechitect_export.png
             vibechitect_render.png
             vibechitect_ai.png
+            vibechitect_camera_top.png
+            vibechitect_camera_front.png
+            vibechitect_camera_eye.png
+            vibechitect_eraser.png
           if-no-files-found: ignore

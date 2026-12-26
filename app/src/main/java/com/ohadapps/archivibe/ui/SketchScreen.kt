@@ -85,12 +85,15 @@ import com.ohadapps.vibechitect.ai.buildRenderPrompt
 import com.ohadapps.vibechitect.ai.describeActions
 import com.ohadapps.vibechitect.ai.parseAiJson
 import com.ohadapps.vibechitect.ai.renderImage
+import com.ohadapps.vibechitect.core.CameraPreset
+import com.ohadapps.vibechitect.core.EraserSize
 import com.ohadapps.vibechitect.core.OpeningType
 import com.ohadapps.vibechitect.core.Project
 import com.ohadapps.vibechitect.core.SketchResult
 import com.ohadapps.vibechitect.core.SketchStroke
 import com.ohadapps.vibechitect.core.Vec2
 import com.ohadapps.vibechitect.core.demoStrokes
+import com.ohadapps.vibechitect.core.eraseFromStrokes
 import com.ohadapps.vibechitect.core.interpretSketch
 import com.ohadapps.vibechitect.core.newProject
 import com.ohadapps.vibechitect.core.roomArea
@@ -145,7 +148,17 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
     val initial = remember {
         when {
             startScreen == "empty" -> Snapshot(emptyList(), newProject("My plan"))
-            startDemo -> {
+            startScreen == "eraser" -> {
+                // Demo with a real partial cut: medium eraser across the
+                // south wall of the living room, room opened, pieces kept.
+                val cut = eraseFromStrokes(
+                    demoStrokes(),
+                    listOf(Vec2(2.5, -0.8), Vec2(2.5, 0.8)),
+                    EraserSize.MEDIUM.radiusM
+                ).strokes
+                Snapshot(cut, interpretSketch(newProject("Demo plan"), cut).project)
+            }
+            startDemo || startScreen?.startsWith("camera-") == true -> {
                 val strokes = demoStrokes()
                 Snapshot(strokes, interpretSketch(newProject("Demo plan"), strokes).project)
             }
@@ -183,6 +196,15 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
     var fitted by remember { mutableStateOf(false) }
     var hover by remember { mutableStateOf<Offset?>(null) }
     var penWidth by remember { mutableFloatStateOf(4f) }
+    // Eraser is a mode of the one sketch tool, with a chosen thickness.
+    // The physical pen eraser always uses this same thickness.
+    var eraserMode by remember { mutableStateOf(startScreen == "eraser") }
+    var eraserSize by remember {
+        mutableStateOf(
+            if (startScreen == "eraser") EraserSize.MEDIUM else EraserSize.FINE
+        )
+    }
+    var eraserCursor by remember { mutableStateOf<Offset?>(null) }
 
     var showSettings by remember { mutableStateOf(startScreen == "settings") }
     var showModels by remember { mutableStateOf(startScreen == "models") }
@@ -374,6 +396,9 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
                     origin = origin.value,
                     hover = hover,
                     penWidth = penWidth,
+                    eraserCursor = eraserCursor,
+                    eraserRadiusPx = (eraserSize.radiusM * scalePx.floatValue).toFloat(),
+                    eraserActive = eraserMode,
                     modifier = Modifier.fillMaxSize().pointerInput(Unit) {
                         var drawingId: Long? = null
                         var erasing = false
@@ -383,11 +408,27 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
                         val pointers = mutableMapOf<Long, Offset>()
                         var lastCentroid: Offset? = null
                         var lastSpread = 0f
+                        var lastErasePoint: Vec2? = null
 
                         fun toPlan(pos: Offset): Vec2 = Vec2(
                             ((pos.x - origin.value.x) / scalePx.floatValue).toDouble(),
                             ((origin.value.y - pos.y) / scalePx.floatValue).toDouble()
                         )
+
+                        // Partial erase: cut only the ink under the disc of
+                        // the chosen thickness; the model rebuilds live.
+                        fun applyErase(from: Vec2, to: Vec2) {
+                            val result = eraseFromStrokes(
+                                strokes.toList(), listOf(from, to), eraserSize.radiusM
+                            )
+                            if (result.changed) {
+                                if (!snapshotTaken) {
+                                    pushHistory(); snapshotTaken = true
+                                }
+                                strokes.clear(); strokes.addAll(result.strokes)
+                                reinterpret()
+                            }
+                        }
 
                         awaitPointerEventScope {
                             while (true) {
@@ -413,10 +454,18 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
                                             }
                                             if (pointers.size == 1) {
                                                 if (isStylus) stylusDown = true
-                                                erasing = change.type == PointerType.Eraser
+                                                // Physical pen eraser and Erase mode
+                                                // share the chosen thickness.
+                                                erasing = change.type == PointerType.Eraser ||
+                                                    eraserMode
                                                 drawingId = id
                                                 snapshotTaken = false
-                                                if (!erasing) {
+                                                if (erasing) {
+                                                    eraserCursor = change.position
+                                                    val at = toPlan(change.position)
+                                                    lastErasePoint = at
+                                                    applyErase(at, at)
+                                                } else {
                                                     pushHistory(); snapshotTaken = true
                                                     currentStroke.clear()
                                                     currentStroke.add(toPlan(change.position))
@@ -454,17 +503,10 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
                                                     lastSpread = spread
                                                 }
                                                 id == drawingId && erasing -> {
+                                                    eraserCursor = change.position
                                                     val at = toPlan(change.position)
-                                                    val hit = strokes.filter { stroke ->
-                                                        stroke.points.any { it.distanceToM(at) < 0.45 }
-                                                    }
-                                                    if (hit.isNotEmpty()) {
-                                                        if (!snapshotTaken) {
-                                                            pushHistory(); snapshotTaken = true
-                                                        }
-                                                        strokes.removeAll(hit)
-                                                        reinterpret(announce = true)
-                                                    }
+                                                    applyErase(lastErasePoint ?: at, at)
+                                                    lastErasePoint = at
                                                 }
                                                 id == drawingId -> {
                                                     penWidth =
@@ -510,6 +552,16 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
                                                         reinterpret()
                                                     }
                                                 }
+                                                if (erasing && snapshotTaken) {
+                                                    reinterpret(announce = true)
+                                                    status = "Erased part of the ink " +
+                                                        "(${eraserSize.label} · " +
+                                                        "${fmt(eraserSize.diameterM)} m) — " +
+                                                        "${summary.roomCount} room(s) · " +
+                                                        "${summary.wallCount} walls"
+                                                }
+                                                eraserCursor = null
+                                                lastErasePoint = null
                                                 currentStroke.clear()
                                                 drawingId = null
                                                 erasing = false
@@ -518,18 +570,44 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
                                         }
                                         else -> {
                                             // Hover (S Pen above the glass).
-                                            if (event.type == PointerEventType.Move &&
-                                                change.type == PointerType.Stylus
-                                            ) {
-                                                hover = change.position
+                                            if (event.type == PointerEventType.Move) {
+                                                when {
+                                                    change.type == PointerType.Eraser ||
+                                                        (eraserMode &&
+                                                            change.type == PointerType.Stylus) ->
+                                                        eraserCursor = change.position
+                                                    change.type == PointerType.Stylus ->
+                                                        hover = change.position
+                                                }
                                             }
                                         }
                                     }
                                 }
-                                if (event.type == PointerEventType.Exit) hover = null
+                                if (event.type == PointerEventType.Exit) { hover = null; eraserCursor = null }
                             }
                         }
                     }
+                )
+                EraserControls(
+                    pal = pal,
+                    eraserMode = eraserMode,
+                    eraserSize = eraserSize,
+                    onToggle = {
+                        eraserMode = it
+                        status = if (it) {
+                            "Eraser ${eraserSize.label} · ${fmt(eraserSize.diameterM)} m — " +
+                                "drag over ink to cut only that part"
+                        } else {
+                            "Sketching — close a loop for a room"
+                        }
+                    },
+                    onSize = {
+                        eraserSize = it
+                        eraserMode = true
+                        status = "Eraser ${it.label} · ${fmt(it.diameterM)} m — " +
+                            "drag over ink to cut only that part"
+                    },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
                 )
             }
 
@@ -569,7 +647,9 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
             Spacer(Modifier.height(6.dp))
             Text(
                 "One tool: sketch walls on the grid. Close a loop for a room, " +
-                    "tick across a wall for a door. Two fingers pan/zoom, pen eraser erases.",
+                    "tick across a wall for a door. Erase (top-right) cuts only where " +
+                    "it passes, at the chosen thickness — the pen eraser uses the same. " +
+                    "Two fingers pan/zoom.",
                 color = pal.muted, fontSize = 11.5.sp
             )
         }
@@ -595,9 +675,19 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
                 }
             }
             Spacer(Modifier.height(10.dp))
-            LiveCard(pal, "3D · drag to orbit", Modifier.weight(1.05f)) {
+            LiveCard(pal, "3D · camera presets, drag to orbit", Modifier.weight(1.05f)) {
                 Box(Modifier.fillMaxSize()) {
-                    ThreeDCanvas(project, pal, Modifier.fillMaxSize())
+                    ThreeDCanvas(
+                        project, pal, Modifier.fillMaxSize(),
+                        initialPreset = when (startScreen) {
+                            "camera-top" -> CameraPreset.TOP
+                            "camera-front" -> CameraPreset.FRONT
+                            "camera-side" -> CameraPreset.SIDE
+                            "camera-corner" -> CameraPreset.CORNER
+                            "camera-eye" -> CameraPreset.EYE_LEVEL
+                            else -> CameraPreset.ISOMETRIC
+                        }
+                    )
                     if (project.walls.isEmpty()) EmptyHint(pal, "…and the 3D model rises here, live")
                 }
             }
@@ -748,6 +838,90 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
 
 private fun Vec2.distanceToM(other: Vec2): Double = hypot(x - other.x, y - other.y)
 
+/**
+ * Eraser thickness picker, overlaid on the sketch canvas so it is always
+ * one tap away. Tapping a thickness also turns Erase on; the Sketch
+ * chip returns to drawing. The physical pen eraser uses the same size.
+ */
+@Composable
+private fun EraserControls(
+    pal: Palette,
+    eraserMode: Boolean,
+    eraserSize: EraserSize,
+    onToggle: (Boolean) -> Unit,
+    onSize: (EraserSize) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier.clip(RoundedCornerShape(14.dp))
+            .background(pal.panel.copy(alpha = 0.92f))
+            .border(1.dp, pal.panelBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            Modifier.clip(RoundedCornerShape(999.dp))
+                .background(if (!eraserMode) pal.accent else pal.accentSoft)
+                .clickable { onToggle(false) }
+                .padding(horizontal = 11.dp, vertical = 7.dp)
+        ) {
+            Text(
+                "✏ Sketch",
+                color = if (!eraserMode) Color.White else pal.accent,
+                fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
+            )
+        }
+        Box(
+            Modifier.clip(RoundedCornerShape(999.dp))
+                .background(if (eraserMode) pal.danger else pal.accentSoft)
+                .clickable { onToggle(true) }
+                .padding(horizontal = 11.dp, vertical = 7.dp)
+        ) {
+            Text(
+                "⌫ Erase",
+                color = if (eraserMode) Color.White else pal.accent,
+                fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1
+            )
+        }
+        EraserSize.entries.forEach { size ->
+            val active = eraserMode && size == eraserSize
+            Column(
+                Modifier.clip(RoundedCornerShape(10.dp))
+                    .background(if (active) pal.danger.copy(alpha = 0.14f) else Color.Transparent)
+                    .border(
+                        1.dp,
+                        if (active) pal.danger else pal.panelBorder,
+                        RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onSize(size) }
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Circle grows with the real thickness.
+                val dot = when (size) {
+                    EraserSize.FINE -> 8.dp
+                    EraserSize.MEDIUM -> 13.dp
+                    EraserSize.LARGE -> 18.dp
+                    EraserSize.XL -> 24.dp
+                }
+                Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(dot).clip(RoundedCornerShape(999.dp))
+                            .background(if (active) pal.danger else pal.muted)
+                    )
+                }
+                Text(
+                    "${size.label} ${fmt(size.diameterM)}m",
+                    color = if (active) pal.danger else pal.muted,
+                    fontSize = 10.sp, maxLines = 1,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun MinimalButton(
     pal: Palette,
@@ -863,6 +1037,9 @@ private fun SketchCanvas(
     origin: Offset,
     hover: Offset?,
     penWidth: Float,
+    eraserCursor: Offset? = null,
+    eraserRadiusPx: Float = 0f,
+    eraserActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier) {
@@ -943,6 +1120,17 @@ private fun SketchCanvas(
         if (currentStroke.isNotEmpty()) drawStroke(currentStroke, pal.accent, penWidth + 2f)
         hover?.let {
             drawCircle(pal.accent.copy(alpha = 0.5f), 10f, it, style = Stroke(2f))
+        }
+        // Eraser disc at the chosen thickness: exactly what will be cut.
+        eraserCursor?.let { at ->
+            if (eraserRadiusPx > 0f) {
+                drawCircle(pal.danger.copy(alpha = 0.10f), eraserRadiusPx, at)
+                drawCircle(
+                    pal.danger.copy(alpha = 0.85f), eraserRadiusPx, at,
+                    style = Stroke(2.5f)
+                )
+                drawCircle(pal.danger, 3.5f, at)
+            }
         }
     }
 }
@@ -1089,7 +1277,7 @@ private fun RenderDialog(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var imageBytes by remember { mutableStateOf<ByteArray?>(null) }
-    var seed by remember { mutableStateOf(42) }
+    var notice by remember { mutableStateOf<String?>(null) }
     val prompt = remember(project, style, view, light) {
         buildRenderPrompt(project, style, view, light)
     }
@@ -1106,10 +1294,19 @@ private fun RenderDialog(
                 "below into any image model."
             return
         }
-        busy = true; error = null
+        busy = true; error = null; notice = null
         scope.launch {
-            NvidiaClient.renderImage(key, renderModel, prompt, seed)
-                .onSuccess { bytes -> imageBytes = bytes; busy = false }
+            NvidiaClient.renderImage(key, renderModel, prompt)
+                .onSuccess { outcome ->
+                    busy = false
+                    imageBytes = outcome.bytes
+                    // Visible switch if the chosen model was retired
+                    // (HTTP 410/404): say so and update the choice.
+                    if (outcome.switchNotice != null) {
+                        notice = outcome.switchNotice
+                        renderModel = outcome.modelUsed
+                    }
+                }
                 .onFailure { e ->
                     busy = false
                     error = "Render failed: ${e.message}. The prompt below is " +
@@ -1133,6 +1330,17 @@ private fun RenderDialog(
                     RenderLight.entries.indexOf(light)) { light = RenderLight.entries[it] }
                 ChipRow(pal, "Model", RENDER_MODELS.map { it.label },
                     RENDER_MODELS.indexOf(renderModel)) { renderModel = RENDER_MODELS[it] }
+                Text(
+                    "Only image models verified live on NVIDIA are listed " +
+                        "(FLUX.1 retired 2026-12-06, HTTP 410). If a model is " +
+                        "retired later, Render switches to the other live model " +
+                        "and tells you — never silently.",
+                    fontSize = 11.5.sp, color = pal.muted
+                )
+                notice?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text("⚠ $it", fontSize = 12.5.sp, color = pal.danger)
+                }
                 Spacer(Modifier.height(10.dp))
 
                 when {
@@ -1161,7 +1369,7 @@ private fun RenderDialog(
                             OutlinedButton(onClick = { imageBytes?.let(onShareImage) }) {
                                 Text("Share")
                             }
-                            OutlinedButton(onClick = { seed += 1; generate() }) {
+                            OutlinedButton(onClick = { generate() }) {
                                 Text("Another take")
                             }
                         }

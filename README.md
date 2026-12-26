@@ -14,11 +14,22 @@ while the pen is still moving.
 
 - **Sketch** — draw walls freehand. Close a loop and it becomes a room
   with typed walls, area and dimensions. Tick a short line across a wall
-  and it becomes a door. Two fingers pan/zoom; the pen eraser erases;
-  palm touches are ignored while the pen is down.
+  and it becomes a door. Two fingers pan/zoom; palm touches are ignored
+  while the pen is down.
+- **Erase, partially** — the Erase control (top-right of the canvas)
+  has thickness levels: **S 0.5 m · M 1.0 m · L 1.5 m · XL 2.5 m**.
+  The eraser cuts only the ink it passes over — cross a wall and just
+  that piece is gone, both sides stay; rub along a wall and only the
+  rubbed length is removed. The plan and 3D update to match the cut.
+  The physical pen eraser uses the same chosen thickness, and the red
+  disc shows exactly what will be cut before you touch.
 - **Live build** — the side panel shows the clean plan (rooms, areas,
-  openings, overall dimensions, north) and the extruded 3D model
-  (drag to orbit), rebuilt on every stroke.
+  openings, overall dimensions, north) and the extruded 3D model,
+  rebuilt on every stroke.
+- **3D camera** — preset chips above the model: **Top, Front, Side,
+  Isometric, Corner, Eye-level**. Tapping one flies the camera there
+  smoothly; dragging orbits freely, pinch zooms, double-tap returns
+  to Isometric.
 - **Local engine first** — a hand-drawn stroke is simplified,
   orthogonalised, snapped to the 0.5 m grid, clustered at corners, split
   at T-junctions, and rooms are found as faces of the wall graph
@@ -31,17 +42,29 @@ while the pen is still moving.
   silently, and sketching never blocks on the model.
 - **Render (AI illustration)** — a detailed prompt is built from the
   parametric model (footprint, room sizes, materials, openings, roof,
-  style, view, light) and sent to an NVIDIA **FLUX** image model
-  (FLUX.1-dev or FLUX.1-schnell) with your key. Save or share the image.
-  It is labelled in the app for what it is: an AI illustration from a
-  prompt, **not a physically accurate render**. No key or model down?
-  You get an honest message and the ready-made prompt to copy anywhere.
+  style, view, light) and sent to an NVIDIA **FLUX** image model with
+  your key: **FLUX.2-klein-4b** (default, fast) or
+  **FLUX.3-image-klein** (quality) — the only image models verified
+  live on the account. FLUX.1-dev/schnell reached end of life on
+  2026-12-06 (HTTP 410) and are no longer offered; if a chosen model
+  is retired later, Render switches to the other live model and tells
+  you, never silently. Save or share the image. It is labelled in the
+  app for what it is: an AI illustration from a prompt, **not a
+  physically accurate render**. No key or model down? You get an
+  honest message and the ready-made prompt to copy anywhere.
+  Note: since 2026-12-19 NVIDIA's safety filter on both klein models
+  has been false-flagging harmless prompts (`CONTENT_FILTERED` black
+  placeholder, a known NVIDIA-side issue). The app detects that,
+  tries the other model visibly, and explains instead of showing a
+  black image. Re-check availability anytime with the
+  *Render model probe* workflow (`scripts/probe_render_models.py`).
 - **Export** — PDF sheet (scaled 1:50/1:100, title block, quantities),
   PNG, SVG, DXF (layered), IFC4 (walls, spaces, openings), glTF, and a
   `.vibechitect` project file.
 
 Minimal buttons only: **Undo · Clear · ✦ Improve · Render · Export ·
-⚙ Settings**. Model choice with life checks and speed test lives in
+⚙ Settings**, plus the Sketch/Erase thickness control on the canvas
+and the camera preset chips on the 3D panel. Model choice with life checks and speed test lives in
 Settings, exactly as before — no silent fallback, a failed model shows
 its reason.
 
@@ -63,15 +86,18 @@ beyond the BYOK NVIDIA picker.
 **[Read the User Guide (PDF)](docs/vibechitect-user-guide.pdf)** —
 sketching, the live panel, Improve, Render, models and life checks,
 export, and troubleshooting, with real screenshots.
+**[What's new: camera presets, partial eraser, Render fix](docs/user-guide.md)**
+covers the latest additions in text form.
 
 ## Build
 
 GitHub Actions builds the APK on every push to `main`, runs the unit
-tests (core model, sketch engine, render prompt, snap/inference, unit
-parser, dimensions, quantities, sheets, DXF/IFC), publishes a Release
-asset + Actions artifact, and captures landscape emulator screenshots
-(sketch + live build, dark, empty, models, settings, export, render,
-AI preview).
+tests (core model, sketch engine, camera presets, partial eraser,
+render prompt/models, snap/inference, unit parser, dimensions,
+quantities, sheets, DXF/IFC), publishes a Release asset + Actions
+artifact, and captures landscape emulator screenshots (sketch + live
+build, dark, empty, models, settings, export, render, AI preview,
+camera Top/Front/Eye-level, eraser).
 
 ## Licence
 
