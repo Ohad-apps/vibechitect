@@ -28,7 +28,8 @@ data class Wall(
     val a: Vec2,
     val b: Vec2,
     val thicknessM: Double = 0.15,
-    val heightM: Double = 2.8
+    val heightM: Double = 2.8,
+    val layer: String = "Walls"
 )
 
 enum class OpeningType { DOOR, WINDOW }
@@ -55,7 +56,9 @@ data class Room(
     val id: String,
     val floorId: String,
     val name: String,
-    val polygon: List<Vec2>
+    val polygon: List<Vec2>,
+    val layer: String = "Rooms",
+    val groupId: String? = null
 )
 
 /**
@@ -101,5 +104,8 @@ data class Project(
     val activeFloorId: String,
     val gridM: Double = 1.0,
     val snap: Boolean = true,
+    val autoMerge: Boolean = false,
+    val hiddenLayers: Set<String> = emptySet(),
+    val lockedLayers: Set<String> = emptySet(),
     val updatedAt: Long = System.currentTimeMillis()
 )
