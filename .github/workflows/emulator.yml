@@ -57,6 +57,11 @@ jobs:
             adb shell screencap -p /sdcard/vibechitect_front.png
             adb pull /sdcard/vibechitect_front.png vibechitect_front.png
             adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen vibe
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_vibe.png
+            adb pull /sdcard/vibechitect_vibe.png vibechitect_vibe.png
+            adb shell am force-stop com.ohadapps.vibechitect
             adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen models
             sleep 8
             adb shell screencap -p /sdcard/vibechitect_models.png
@@ -72,4 +77,5 @@ jobs:
             vibechitect_3d.png
             vibechitect_front.png
             vibechitect_models.png
+            vibechitect_vibe.png
           if-no-files-found: ignore
