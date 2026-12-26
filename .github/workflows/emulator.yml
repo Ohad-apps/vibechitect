@@ -66,13 +66,31 @@ jobs:
             sleep 8
             adb shell screencap -p /sdcard/vibechitect_models.png
             adb pull /sdcard/vibechitect_models.png vibechitect_models.png
-            for screen in snap pill radial sheet quantities; do
-              adb shell am force-stop com.ohadapps.vibechitect
-              adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen $screen
-              sleep 8
-              adb shell screencap -p /sdcard/vibechitect_$screen.png
-              adb pull /sdcard/vibechitect_$screen.png vibechitect_$screen.png
-            done
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen snap
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_snap.png
+            adb pull /sdcard/vibechitect_snap.png vibechitect_snap.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen pill
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_pill.png
+            adb pull /sdcard/vibechitect_pill.png vibechitect_pill.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen radial
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_radial.png
+            adb pull /sdcard/vibechitect_radial.png vibechitect_radial.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen sheet
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_sheet.png
+            adb pull /sdcard/vibechitect_sheet.png vibechitect_sheet.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen quantities
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_quantities.png
+            adb pull /sdcard/vibechitect_quantities.png vibechitect_quantities.png
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4

@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -217,7 +219,7 @@ fun MenuBar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(9.dp).clip(CircleShape).background(Color(0xFF22C55E)))
             Spacer(Modifier.width(6.dp))
-            Text("NVIDIA BUILD AI · BYOK", color = pal.muted, fontSize = 13.sp)
+            Text("NVIDIA · BYOK", color = pal.muted, fontSize = 13.sp, maxLines = 1, softWrap = false)
         }
     }
     HorizontalDivider(color = pal.panelBorder)
@@ -230,15 +232,17 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
-            Modifier.clip(RoundedCornerShape(14.dp)).border(1.dp, pal.panelBorder, RoundedCornerShape(14.dp))
-                .padding(vertical = 6.dp),
+            Modifier.weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .clip(RoundedCornerShape(14.dp)).border(1.dp, pal.panelBorder, RoundedCornerShape(14.dp))
+                .padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             listOf(Tool.SELECT, Tool.VIBE, Tool.ROOM, Tool.CIRCLE, Tool.WALL, Tool.DOOR, Tool.WINDOW, Tool.STAIR, Tool.DIMENSION, Tool.COMPONENT, Tool.MEASURE, Tool.ERASE)
                 .forEach { t ->
                     val selected = t == tool
                     Column(
-                        Modifier.width(62.dp).height(34.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.width(62.dp).height(37.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (selected) pal.accentSoft else Color.Transparent)
                             .border(if (selected) 1.5.dp else 0.dp,
                                 if (selected) pal.accent else Color.Transparent, RoundedCornerShape(10.dp))
@@ -246,8 +250,8 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(t.glyph, color = if (selected) pal.accent else pal.text, fontSize = 19.sp)
-                        Text(t.label, color = pal.muted, fontSize = 8.sp, maxLines = 1)
+                        Text(t.glyph, color = if (selected) pal.accent else pal.text, fontSize = 16.sp, maxLines = 1)
+                        Text(t.label, color = pal.muted, fontSize = 9.sp, maxLines = 1)
                     }
                 }
         }

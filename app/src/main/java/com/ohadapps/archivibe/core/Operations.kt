@@ -126,7 +126,7 @@ fun demoProject(): Project {
         components = listOf(
             ComponentInstance("cmp-table", "ct-table", floor.id, Vec2(5.2, 1.4)),
             ComponentInstance("cmp-sofa", "ct-sofa", floor.id, Vec2(5.0, 3.6)),
-            ComponentInstance("cmp-column", "ct-column", floor.id, Vec2(3.0, 5.0))
+            ComponentInstance("cmp-column", "ct-column", floor.id, Vec2(6.65, 0.35))
         )
     )
 }
