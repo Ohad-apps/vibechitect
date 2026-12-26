@@ -292,20 +292,24 @@ fun StatusBar(pal: Palette, project: Project, cursor: Vec2, status: String, scal
     HorizontalDivider(color = pal.panelBorder)
     Row(Modifier.fillMaxWidth().background(pal.panel).padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text("S-Pen: Pressure sensitive · 4096 levels", color = pal.muted, fontSize = 12.sp)
-        Spacer(Modifier.width(18.dp))
-        Text("Coordinates: X: ${fmt(cursor.x)}m  Y: ${fmt(cursor.y)}m", color = pal.muted, fontSize = 12.sp)
-        Spacer(Modifier.width(18.dp))
+        Text("S-Pen pressure · 4096", color = pal.muted, fontSize = 12.sp,
+            maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(16.dp))
+        Text("X: ${fmt(cursor.x)}m  Y: ${fmt(cursor.y)}m", color = pal.muted, fontSize = 12.sp,
+            maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(16.dp))
         val floorArea = project.rooms
             .filter { it.floorId == project.activeFloorId }
             .sumOf { roomArea(it) }
         Text("${project.rooms.size} rooms · ${project.walls.size} walls · " +
-            "${project.floors.size} floor(s) · floor area ${fmt(floorArea)} m²",
-            color = pal.muted, fontSize = 12.sp)
+            "${project.floors.size} floor(s) · area ${fmt(floorArea)} m²",
+            color = pal.muted, fontSize = 12.sp, maxLines = 1, softWrap = false)
         Spacer(Modifier.weight(1f))
         Text(status, color = if (status.startsWith("⚠")) pal.danger else pal.accent,
-            fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.width(18.dp))
-        Text("Autosave: On · Zoom ${(scale / 72f * 100).toInt()}%", color = pal.muted, fontSize = 12.sp)
+            fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, softWrap = false)
+        Spacer(Modifier.width(16.dp))
+        Text("Autosave On · Zoom ${(scale / 72f * 100).toInt()}%", color = pal.muted,
+            fontSize = 12.sp, maxLines = 1, softWrap = false)
     }
 }
