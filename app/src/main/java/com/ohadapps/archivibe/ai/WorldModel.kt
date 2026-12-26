@@ -6,6 +6,8 @@ import com.ohadapps.vibechitect.core.Room
 import com.ohadapps.vibechitect.core.Vec2
 import com.ohadapps.vibechitect.core.Wall
 import com.ohadapps.vibechitect.core.polygonCentroid
+import com.ohadapps.vibechitect.core.quantities
+import com.ohadapps.vibechitect.core.wallTypeOf
 import com.ohadapps.vibechitect.core.roomArea
 import com.ohadapps.vibechitect.core.wallLength
 import kotlin.math.abs
@@ -126,7 +128,20 @@ fun describeWorld(
     sb.appendLine("WORLD STATE (current, trust this over memory):")
     sb.appendLine(
         "Project \"${clean(p.name)}\", autoMerge=${p.autoMerge}, " +
-            "activeFloor=${p.activeFloorId}")
+            "activeFloor=${p.activeFloorId}, northDeg=${p.northDeg.toInt()}, " +
+            "sheetScale=1:${p.sheetScale}")
+    if (p.gridAxes.isNotEmpty()) {
+        sb.appendLine(
+            "Grids: " + p.gridAxes.joinToString(", ") { g ->
+                "${g.label}=${if (g.vertical) "x" else "y"}${fmt(g.positionM)}"
+            })
+    }
+    if (p.wallTypes.isNotEmpty()) {
+        sb.appendLine(
+            "Wall types: " + p.wallTypes.joinToString(", ") { t ->
+                "${t.name} (${fmt(t.thicknessM)}m, ${clean(t.materialSummary)})"
+            })
+    }
     for (floor in p.floors.sortedBy { it.level }) {
         val active = if (floor.id == p.activeFloorId) " ACTIVE" else ""
         sb.appendLine(
@@ -153,7 +168,8 @@ fun describeWorld(
                             "${fmt(o.widthM)}m@${fmt(o.offsetM)}"
                     }
                     "wall id=${w.id} (${fmt(w.a.x)},${fmt(w.a.y)})->" +
-                        "(${fmt(w.b.x)},${fmt(w.b.y)}) len=${fmt(wallLength(w))}$oText"
+                        "(${fmt(w.b.x)},${fmt(w.b.y)}) len=${fmt(wallLength(w))} " +
+                        "type=${p.wallTypeOf(w)?.name ?: "untyped"}$oText"
                 }
                 sb.appendLine("    ${compass.name.lowercase()}: $desc")
             }
@@ -175,6 +191,23 @@ fun describeWorld(
         p.roofs.firstOrNull { it.floorId == floor.id }?.let {
             sb.appendLine("  roof: ${it.type.name.lowercase()}")
         }
+    }
+    val q = quantities(p)
+    sb.appendLine(
+        "Quantities: total room area ${fmt(q.totalRoomAreaM2)} m2; " +
+            q.wallsByType.joinToString(", ") {
+                "${it.typeName} ${fmt(it.lengthM)}m"
+            } + "; " + q.openings.joinToString(", ") { "${it.kind} ${it.count}" })
+    if (p.components.isNotEmpty()) {
+        sb.appendLine(
+            "Components: " + p.components.joinToString(", ") { inst ->
+                val t = p.componentTypes.firstOrNull { it.id == inst.typeId }
+                "${t?.name ?: inst.typeId} id=${inst.id} at " +
+                    "(${fmt(inst.at.x)},${fmt(inst.at.y)})"
+            })
+    }
+    if (p.dimensions.isNotEmpty()) {
+        sb.appendLine("Associative dimensions: ${p.dimensions.size} (follow wall edits)")
     }
     if (focusRegion != null && focusRegion.size >= 2) {
         val xs = focusRegion.map { it.x }; val ys = focusRegion.map { it.y }

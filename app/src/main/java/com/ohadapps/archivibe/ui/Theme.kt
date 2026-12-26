@@ -34,7 +34,8 @@ enum class Tool(val label: String, val glyph: String) {
     SELECT("Select", "➤"), ROOM("Room", "▭"), WALL("Wall", "╱"), CIRCLE("Circle", "○"),
     DOOR("Door", "⌐"), WINDOW("Window", "▦"), STAIR("Stairs", "≡"),
     SIZE("SIZE", "↔"), BEVEL("BEVEL", "⌒"), ERASE("Erase", "⌫"),
-    VIBE("Vibe", "✦"), MEASURE("Measure", "📏")
+    VIBE("Vibe", "✦"), MEASURE("Measure", "📏"),
+    DIMENSION("Dim", "↦"), COMPONENT("Block", "▦")
 }
 
 enum class ViewMode(val label: String) {

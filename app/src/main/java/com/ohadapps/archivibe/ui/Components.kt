@@ -64,7 +64,8 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun TopBar(pal: Palette, project: Project, dark: Boolean, onToggleTheme: () -> Unit, onSettings: () -> Unit) {
+fun TopBar(pal: Palette, project: Project, dark: Boolean, onToggleTheme: () -> Unit, onSettings: () -> Unit,
+           ortho: Boolean = false, polar: Boolean = true) {
     Row(
         Modifier.fillMaxWidth().background(pal.panel).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -77,7 +78,9 @@ fun TopBar(pal: Palette, project: Project, dark: Boolean, onToggleTheme: () -> U
         Spacer(Modifier.width(10.dp))
         Text(project.name, color = pal.muted, fontSize = 14.sp)
         Spacer(Modifier.weight(1f))
-        Text("[Grid: ${fmt(project.gridM)}m · Snap: ${if (project.snap) "ON" else "OFF"}]   Scale: 1:50",
+        Text("[Grid: ${fmt(project.gridM)}m · Snap: ${if (project.snap) "ON" else "OFF"}" +
+            " · Ortho: ${if (ortho) "ON" else "OFF"} · Polar: ${if (polar) "15°" else "OFF"}" +
+            " · N ${project.northDeg.toInt()}°]   Sheet 1:${project.sheetScale}",
             color = pal.muted, fontSize = 14.sp)
         Spacer(Modifier.width(14.dp))
         IconBtn(pal, if (dark) "☀" else "☾", onToggleTheme)
@@ -127,7 +130,8 @@ fun MenuBar(
     onSaveVersion: () -> Unit, onHistory: () -> Unit, onExport: (String) -> Unit,
     gridM: Double, snap: Boolean, onGrid: (Double) -> Unit, onSnap: (Boolean) -> Unit,
     onFit: () -> Unit, onAddFloor: () -> Unit, onAddRoof: (RoofType) -> Unit, onAddStairs: () -> Unit,
-    autoMerge: Boolean = false, onCad: (String) -> Unit = {}
+    autoMerge: Boolean = false, onCad: (String) -> Unit = {},
+    ortho: Boolean = false, polar: Boolean = true
 ) {
     Row(
         Modifier.fillMaxWidth().background(pal.panel).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -175,8 +179,22 @@ fun MenuBar(
             "Layers: hide/show Walls" to { onCad("layer_walls") },
             "Layers: lock/unlock Rooms" to { onCad("lock_rooms") }
         ))
+        MenuButton(pal, "Pro ▾", listOf(
+            "Quantities & schedules…" to { onCad("quantities") },
+            "Sheet preview (scaled)…" to { onCad("sheet") },
+            "Wall types…" to { onCad("walltypes") },
+            "Component library…" to { onCad("components") },
+            "Auto grids A/B/C · 1/2/3" to { onCad("autogrids") },
+            "North +15°" to { onCad("north_cw") },
+            "North -15°" to { onCad("north_ccw") },
+            (if (ortho) "Ortho lock: ON → off" else "Ortho lock: OFF → on") to { onCad("ortho") },
+            (if (polar) "Polar 15°: ON → off" else "Polar 15°: OFF → on") to { onCad("polar") }
+        ))
         MenuButton(pal, "⇪ Export", listOf(
-            "PDF sheet" to { onExport("PDF") }, "PNG image" to { onExport("PNG") },
+            "PDF sheet 1:50" to { onExport("PDF50") },
+            "PDF sheet 1:100" to { onExport("PDF100") },
+            "Quantities CSV" to { onExport("CSV") },
+            "PNG image" to { onExport("PNG") },
             "SVG" to { onExport("SVG") }, "DXF (layered)" to { onExport("DXF") },
             "IFC (BIM)" to { onExport("IFC") }, "glTF (3D)" to { onExport("glTF") },
             ".vibechitect project" to { onExport("archivibe") }
@@ -216,11 +234,11 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                 .padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            listOf(Tool.SELECT, Tool.VIBE, Tool.ROOM, Tool.CIRCLE, Tool.WALL, Tool.DOOR, Tool.WINDOW, Tool.STAIR, Tool.MEASURE, Tool.ERASE)
+            listOf(Tool.SELECT, Tool.VIBE, Tool.ROOM, Tool.CIRCLE, Tool.WALL, Tool.DOOR, Tool.WINDOW, Tool.STAIR, Tool.DIMENSION, Tool.COMPONENT, Tool.MEASURE, Tool.ERASE)
                 .forEach { t ->
                     val selected = t == tool
                     Column(
-                        Modifier.width(62.dp).height(38.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.width(62.dp).height(34.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (selected) pal.accentSoft else Color.Transparent)
                             .border(if (selected) 1.5.dp else 0.dp,
                                 if (selected) pal.accent else Color.Transparent, RoundedCornerShape(10.dp))
@@ -297,15 +315,44 @@ fun FloorChips(pal: Palette, project: Project, onSelectFloor: (String) -> Unit,
 }
 
 @Composable
-fun WallCard(pal: Palette, wall: Wall, onDelete: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.clip(RoundedCornerShape(14.dp)).background(pal.panel)
-        .border(1.dp, pal.panelBorder, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text("Wall · ${fmt(wallLength(wall))} m · h ${fmt(wall.heightM)} m",
-            color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.width(14.dp))
-        TextButton(onClick = onDelete) { Text("Delete", color = pal.danger) }
-        TextButton(onClick = onClose) { Text("Close") }
+fun WallCard(
+    pal: Palette, wall: Wall, onDelete: () -> Unit, onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    typeName: String? = null,
+    onCycleType: () -> Unit = {},
+    onDimension: () -> Unit = {},
+    onExactLength: () -> Unit = {},
+    openingSummary: String = "",
+    onOpeningMove: (Double) -> Unit = {},
+    onOpeningFlip: () -> Unit = {}
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(pal.panel)
+            .border(1.dp, pal.panelBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Wall · ${fmt(wallLength(wall))} m · h ${fmt(wall.heightM)} m" +
+                    (typeName?.let { " · $it" } ?: " · untyped"),
+                color = pal.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.width(10.dp))
+            TextButton(onClick = onExactLength) { Text("Exact length…") }
+            TextButton(onClick = onCycleType) { Text("Type ▸") }
+            TextButton(onClick = onDimension) { Text("Dimension") }
+            TextButton(onClick = onDelete) { Text("Delete", color = pal.danger) }
+            TextButton(onClick = onClose) { Text("Close") }
+        }
+        if (openingSummary.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(openingSummary, color = pal.muted, fontSize = 12.sp)
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = { onOpeningMove(-0.1) }) { Text("◀ 100") }
+                TextButton(onClick = { onOpeningMove(0.1) }) { Text("100 ▶") }
+                TextButton(onClick = onOpeningFlip) { Text("Flip swing") }
+            }
+        }
     }
 }
 

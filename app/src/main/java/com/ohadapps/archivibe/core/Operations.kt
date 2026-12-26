@@ -49,9 +49,13 @@ fun demoProject(): Project {
     val floor = Floor(id = "floor-1", name = "Ground floor", level = 0, elevationM = 0.0)
 
     fun wall(id: String, ax: Double, ay: Double, bx: Double, by: Double) =
-        Wall(id = id, floorId = floor.id, a = Vec2(ax, ay), b = Vec2(bx, by))
+        Wall(
+            id = id, floorId = floor.id, a = Vec2(ax, ay), b = Vec2(bx, by),
+            thicknessM = 0.30, typeId = "wt-ext-300"
+        )
 
     val sharedWall = wall("wall-shared", 3.0, 0.0, 3.0, 3.0)
+        .copy(thicknessM = 0.10, typeId = "wt-part-100")
     val windowWall = wall("wall-room2-top", 3.0, 5.0, 7.0, 5.0)
     val walls = listOf(
         wall("wall-room1-bottom", 0.0, 0.0, 3.0, 0.0),
@@ -78,11 +82,12 @@ fun demoProject(): Project {
     val openings = listOf(
         Opening(
             id = "opening-door", wallId = sharedWall.id, type = OpeningType.DOOR,
-            offsetM = 1.0, widthM = 1.0, heightM = 2.1, sillM = 0.0
+            offsetM = 1.0, widthM = 1.0, heightM = 2.1, sillM = 0.0,
+            mark = "D-01", fireRating = "EI 30"
         ),
         Opening(
             id = "opening-window", wallId = windowWall.id, type = OpeningType.WINDOW,
-            offsetM = 1.5, widthM = 1.2, heightM = 1.2, sillM = 0.9
+            offsetM = 1.5, widthM = 1.2, heightM = 1.2, sillM = 0.9, mark = "W-01"
         )
     )
 
@@ -95,7 +100,34 @@ fun demoProject(): Project {
         rooms = rooms,
         stairs = emptyList(),
         roofs = emptyList(),
-        activeFloorId = floor.id
+        activeFloorId = floor.id,
+        gridAxes = listOf(
+            GridAxis("grid-a", "A", vertical = true, positionM = 0.0),
+            GridAxis("grid-b", "B", vertical = true, positionM = 3.0),
+            GridAxis("grid-c", "C", vertical = true, positionM = 7.0),
+            GridAxis("grid-1", "1", vertical = false, positionM = 0.0),
+            GridAxis("grid-2", "2", vertical = false, positionM = 3.0),
+            GridAxis("grid-3", "3", vertical = false, positionM = 5.0)
+        ),
+        dimensions = listOf(
+            Dimension(
+                "dim-overall-x", floor.id,
+                DimAnchor(DimAnchorKind.GRID, gridId = "grid-a"),
+                DimAnchor(DimAnchorKind.GRID, gridId = "grid-c"),
+                offsetM = -0.9
+            ),
+            Dimension(
+                "dim-room1-north", floor.id,
+                DimAnchor(DimAnchorKind.WALL_END, wallId = "wall-room1-top", end = 0),
+                DimAnchor(DimAnchorKind.WALL_END, wallId = "wall-room1-top", end = 1),
+                offsetM = 0.55
+            )
+        ),
+        components = listOf(
+            ComponentInstance("cmp-table", "ct-table", floor.id, Vec2(5.2, 1.4)),
+            ComponentInstance("cmp-sofa", "ct-sofa", floor.id, Vec2(5.0, 3.6)),
+            ComponentInstance("cmp-column", "ct-column", floor.id, Vec2(3.0, 5.0))
+        )
     )
 }
 
@@ -701,6 +733,36 @@ fun validateProject(p: Project): List<String> {
             problems += "Roof ${roof.id} has negative overhang ${roof.overhangM}"
         }
     }
+
+    // Professional model integrity: types, grids, dimensions, components.
+    val wallTypeIds = p.wallTypes.map { it.id }.toSet()
+    for (type in p.wallTypes) {
+        if (type.layers.isEmpty() || type.layers.any { it.thicknessM <= 0.0 }) {
+            problems += "Wall type ${type.name} has a non-positive layer thickness"
+        }
+    }
+    for (wall in p.walls) {
+        if (wall.typeId != null && wall.typeId !in wallTypeIds) {
+            problems += "Wall ${wall.id} references missing wall type ${wall.typeId}"
+        }
+        if (wallLength(wall) in 0.0..0.05 && wallLength(wall) > EPS) {
+            problems += "Wall ${wall.id} is shorter than the 50 mm minimum"
+        }
+    }
+    checkDuplicates("grid axis", p.gridAxes.map { it.id })
+    checkDuplicates("dimension", p.dimensions.map { it.id })
+    checkDuplicates("component", p.components.map { it.id })
+    val componentTypeIds = p.componentTypes.map { it.id }.toSet()
+    for (inst in p.components) {
+        if (inst.typeId !in componentTypeIds) {
+            problems += "Component ${inst.id} references missing type ${inst.typeId}"
+        }
+        if (inst.floorId !in floorIds) {
+            problems += "Component ${inst.id} is on missing floor ${inst.floorId}"
+        }
+    }
+    if (!p.northDeg.isFinite()) problems += "North angle is not finite"
+    if (p.sheetScale !in 10..500) problems += "Sheet scale 1:${p.sheetScale} is out of range"
 
     return problems
 }

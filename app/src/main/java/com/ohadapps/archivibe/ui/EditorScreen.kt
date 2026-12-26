@@ -111,6 +111,24 @@ import com.ohadapps.vibechitect.core.projectFromJson
 import com.ohadapps.vibechitect.core.toJson
 import com.ohadapps.vibechitect.core.validateProject
 import com.ohadapps.vibechitect.core.wallLength
+import com.ohadapps.vibechitect.core.Units
+import com.ohadapps.vibechitect.core.addComponent
+import com.ohadapps.vibechitect.core.addDimension
+import com.ohadapps.vibechitect.core.addOpening as addOpeningCore
+import com.ohadapps.vibechitect.core.addWallDimension
+import com.ohadapps.vibechitect.core.autoGrids
+import com.ohadapps.vibechitect.core.deleteComponent
+import com.ohadapps.vibechitect.core.duplicateComponent
+import com.ohadapps.vibechitect.core.flipOpening
+import com.ohadapps.vibechitect.core.moveOpening
+import com.ohadapps.vibechitect.core.quantitiesCsv
+import com.ohadapps.vibechitect.core.rotateComponent
+import com.ohadapps.vibechitect.core.setNorth
+import com.ohadapps.vibechitect.core.setWallLength
+import com.ohadapps.vibechitect.core.setWallType
+import com.ohadapps.vibechitect.core.updateComponentType
+import com.ohadapps.vibechitect.core.updateWallType
+import com.ohadapps.vibechitect.core.wallTypeOf
 import com.ohadapps.vibechitect.data.ProjectStore
 import com.ohadapps.vibechitect.data.SecureSettings
 import com.ohadapps.vibechitect.export.exportArchivibe
@@ -156,7 +174,9 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var fittedFor by remember { mutableStateOf<String?>(null) }
     var cursor by remember { mutableStateOf(Vec2(4.52, 1.80)) }
-    var selectedWallId by remember { mutableStateOf<String?>(null) }
+    var selectedWallId by remember {
+        mutableStateOf<String?>(if (startScreen == "radial") "wall-shared" else null)
+    }
     var status by remember { mutableStateOf("Ready") }
     var terminalOpen by remember { mutableStateOf(true) }
     val undoStack = remember { mutableStateListOf<String>() }
@@ -187,6 +207,21 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
             else emptyList())
     }
     var vibeBubbleText by remember { mutableStateOf("") }
+    var ortho by remember { mutableStateOf(false) }
+    var polar by remember { mutableStateOf(true) }
+    var showQuantities by remember { mutableStateOf(startScreen == "quantities") }
+    var showSheet by remember { mutableStateOf(startScreen == "sheet") }
+    var showWallTypes by remember { mutableStateOf(false) }
+    var showComponents by remember { mutableStateOf(startScreen == "components") }
+    var radialAt by remember {
+        mutableStateOf<androidx.compose.ui.geometry.Offset?>(
+            if (startScreen == "radial")
+                androidx.compose.ui.geometry.Offset(760f, 430f) else null
+        )
+    }
+    var selectedComponentId by remember { mutableStateOf<String?>(null) }
+    var componentTypeId by remember { mutableStateOf("ct-table") }
+    var exactLengthWallId by remember { mutableStateOf<String?>(null) }
 
     fun commit(next: Project, label: String, actor: Actor = Actor.USER) {
         val problems = validateProject(next)
@@ -277,7 +312,12 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
     fun startExport(kind: String) {
         val base = project.name.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "plan" }
         val pending = when (kind) {
-            "PDF" -> PendingExport("$base.pdf") { exportPdf(project) }
+            "PDF", "PDF50" -> PendingExport("$base-A101-1-50.pdf") {
+                exportPdf(project, 50) }
+            "PDF100" -> PendingExport("$base-A101-1-100.pdf") {
+                exportPdf(project, 100) }
+            "CSV" -> PendingExport("$base-quantities.csv") {
+                quantitiesCsv(project).toByteArray() }
             "PNG" -> PendingExport("$base.png") { exportPng(project, dark) }
             "SVG" -> PendingExport("$base.svg") { exportSvg(project).toByteArray() }
             "DXF" -> PendingExport("$base.dxf") { exportDxf(project).toByteArray() }
@@ -364,6 +404,52 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                 setLayerHidden(project, "Walls", "Walls" !in project.hiddenLayers) }
             "lock_rooms" -> tryCommit("Rooms layer lock toggled") {
                 setLayerLocked(project, "Rooms", "Rooms" !in project.lockedLayers) }
+            "quantities" -> showQuantities = true
+            "sheet" -> showSheet = true
+            "walltypes" -> showWallTypes = true
+            "components" -> showComponents = true
+            "autogrids" -> tryCommit("Datum grids generated (A/B/C · 1/2/3)") {
+                autoGrids(project) }
+            "north_cw" -> tryCommit("North rotated +15°") {
+                setNorth(project, project.northDeg + 15.0) }
+            "north_ccw" -> tryCommit("North rotated -15°") {
+                setNorth(project, project.northDeg - 15.0) }
+            "ortho" -> { ortho = !ortho; status = "Ortho lock ${if (ortho) "ON" else "OFF"}" }
+            "polar" -> { polar = !polar; status = "Polar 15° ${if (polar) "ON" else "OFF"}" }
+        }
+    }
+
+    fun handleRadial(action: String) {
+        radialAt = null
+        val wallId = selectedWallId
+        val wall = project.walls.firstOrNull { it.id == wallId }
+        if (wall == null) {
+            status = "⚠ Long-press near a wall for its radial menu"
+            return
+        }
+        when (action) {
+            "move" -> { tool = Tool.SIZE; status = "Drag the wall to move it (SIZE)" }
+            "split" -> tryCommit("Wall split") { splitWall(project, wall.id) }
+            "door", "window" -> {
+                val type = if (action == "door") OpeningType.DOOR else OpeningType.WINDOW
+                val width = if (action == "door") 1.0 else 1.2
+                val offset = maxOf(0.0, (wallLength(wall) - width) / 2.0)
+                tryCommit("${if (action == "door") "Door" else "Window"} centred on wall") {
+                    addOpeningCore(project, wall.id, type, offset, width)
+                }
+            }
+            "type" -> showWallTypes = true
+            "dimension" -> tryCommit("Associative dimension added") {
+                addWallDimension(project, wall.id) }
+            "copy" -> tryCommit("Wall copied") {
+                addWall(project, wall.floorId,
+                    Vec2(wall.a.x + 0.6, wall.a.y + 0.6),
+                    Vec2(wall.b.x + 0.6, wall.b.y + 0.6))
+            }
+            "delete" -> {
+                tryCommit("Wall deleted") { deleteWall(project, wall.id) }
+                selectedWallId = null
+            }
         }
     }
 
@@ -372,7 +458,8 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
             TopBar(
                 pal = pal, project = project, dark = dark,
                 onToggleTheme = { dark = !dark; settings.darkTheme = dark },
-                onSettings = { showSettings = true }
+                onSettings = { showSettings = true },
+                ortho = ortho, polar = polar
             )
             MenuBar(
                 pal = pal, view = view, onView = { view = it },
@@ -395,7 +482,8 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                 onAddFloor = { tryCommit("Floor added") { addFloor(project, copyWalls = true) } },
                 onAddRoof = { type -> tryCommit("Roof added") { addRoof(project, project.activeFloorId, type) } },
                 onAddStairs = { tryCommit("Stairs added") { addStair(project, project.activeFloorId, Vec2(0.5, 0.5)) } },
-                autoMerge = project.autoMerge, onCad = ::handleCad
+                autoMerge = project.autoMerge, onCad = ::handleCad,
+                ortho = ortho, polar = polar
             )
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 ToolRail(
@@ -426,6 +514,20 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                             },
                             onTapPoint = { pt ->
                                 if (tool == Tool.SELECT) {
+                                    val comp = project.components
+                                        .filter { it.floorId == project.activeFloorId }
+                                        .minByOrNull {
+                                            hypot(it.at.x - pt.x, it.at.y - pt.y)
+                                        }?.takeIf {
+                                            hypot(it.at.x - pt.x, it.at.y - pt.y) < 0.8
+                                        }
+                                    if (comp != null) {
+                                        selectedComponentId = comp.id
+                                        selectedWallId = null
+                                        status = "Component selected — duplicate / rotate / delete below"
+                                    }
+                                }
+                                if (tool == Tool.SELECT) {
                                     val room = project.rooms.firstOrNull { r ->
                                         r.floorId == project.activeFloorId &&
                                             pointInPolygonInclusive(pt, r.polygon)
@@ -453,7 +555,29 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                             onMoveRoom = { roomId, dx, dy ->
                                 tryCommit("Room moved") { moveRoom(project, roomId, dx, dy) }
                             },
-                            onMeasure = { status = it }
+                            onMeasure = { status = it },
+                            ortho = ortho, polar = polar,
+                            onRadial = { offset, world ->
+                                val wall = nearestWall(
+                                    project, project.activeFloorId, world, 1.2)
+                                if (wall != null) selectedWallId = wall.id
+                                radialAt = offset
+                                status = "Radial menu — tap or flick"
+                            },
+                            onDimensionPair = { a, b ->
+                                tryCommit("Associative dimension added") {
+                                    addDimension(project, project.activeFloorId, a, b)
+                                }
+                            },
+                            onComponentTap = { pt ->
+                                tryCommit("Component placed") {
+                                    addComponent(project, project.activeFloorId,
+                                        componentTypeId, pt)
+                                }
+                            },
+                            selectedComponentId = selectedComponentId,
+                            demoInference = startScreen == "snap",
+                            demoPill = startScreen == "pill"
                         )
                         ViewMode.THREE_D -> ThreeDCanvas(project, pal)
                         else -> ElevationCanvas(project, pal, view)
@@ -511,11 +635,110 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                     }
                     selectedWallId?.let { id ->
                         project.walls.firstOrNull { it.id == id }?.let { wall ->
+                            val wallOpenings = project.openings.filter { it.wallId == id }
                             WallCard(pal, wall,
                                 onDelete = { tryCommit("Wall deleted") { deleteWall(project, id) }; selectedWallId = null },
                                 onClose = { selectedWallId = null },
-                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp))
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+                                typeName = project.wallTypeOf(wall)?.name,
+                                onCycleType = {
+                                    val types = project.wallTypes
+                                    if (types.isNotEmpty()) {
+                                        val idx = types.indexOfFirst { it.id == wall.typeId }
+                                        val next = types[(idx + 1) % types.size]
+                                        tryCommit("Wall type: ${next.name}") {
+                                            setWallType(project, id, next.id)
+                                        }
+                                    }
+                                },
+                                onDimension = {
+                                    tryCommit("Associative dimension added") {
+                                        addWallDimension(project, id)
+                                    }
+                                },
+                                onExactLength = { exactLengthWallId = id },
+                                openingSummary = wallOpenings.firstOrNull()?.let { o ->
+                                    "${o.mark.ifBlank { o.type.name.lowercase() }} " +
+                                        "${fmt(o.widthM)} m @ ${fmt(o.offsetM)} m"
+                                } ?: "",
+                                onOpeningMove = { delta ->
+                                    wallOpenings.firstOrNull()?.let { o ->
+                                        tryCommit("Opening moved") {
+                                            moveOpening(project, o.id, delta)
+                                        }
+                                    }
+                                },
+                                onOpeningFlip = {
+                                    wallOpenings.firstOrNull()?.let { o ->
+                                        tryCommit("Door swing flipped") {
+                                            flipOpening(project, o.id)
+                                        }
+                                    }
+                                }
+                            )
                         }
+                    }
+                    selectedComponentId?.let { cid ->
+                        project.components.firstOrNull { it.id == cid }?.let { inst ->
+                            val type = project.componentTypes
+                                .firstOrNull { it.id == inst.typeId }
+                            Surface(
+                                color = pal.panel,
+                                shape = RoundedCornerShape(14.dp),
+                                shadowElevation = 6.dp,
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                                    .padding(bottom = 14.dp)
+                                    .border(1.dp, pal.panelBorder,
+                                        RoundedCornerShape(14.dp))
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "${type?.name ?: "Component"} · " +
+                                            "${inst.rotationDeg.toInt()}°",
+                                        color = pal.text, fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    TextButton(onClick = {
+                                        tryCommit("Component duplicated") {
+                                            duplicateComponent(project, cid)
+                                        }
+                                    }) { Text("Duplicate") }
+                                    TextButton(onClick = {
+                                        tryCommit("Component rotated 90°") {
+                                            rotateComponent(project, cid)
+                                        }
+                                    }) { Text("Rotate") }
+                                    TextButton(onClick = { showComponents = true }) {
+                                        Text("Type…")
+                                    }
+                                    TextButton(onClick = {
+                                        tryCommit("Component deleted") {
+                                            deleteComponent(project, cid)
+                                        }
+                                        selectedComponentId = null
+                                    }) { Text("Delete", color = pal.danger) }
+                                    TextButton(onClick = {
+                                        selectedComponentId = null
+                                    }) { Text("Close") }
+                                }
+                            }
+                        }
+                    }
+                    radialAt?.let { centre ->
+                        RadialMenu(
+                            pal = pal, centerPx = centre,
+                            contextLabel = selectedWallId?.let { id ->
+                                project.walls.firstOrNull { it.id == id }?.let { w ->
+                                    "Wall ${fmt(wallLength(w))} m"
+                                }
+                            } ?: "Wall",
+                            onAction = ::handleRadial,
+                            onDismiss = { radialAt = null }
+                        )
                     }
                 }
                 if (terminalOpen) {
@@ -579,6 +802,104 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
             onRestore = { restored -> commit(restored, "Version restored"); showHistory = false },
             onSaveVersion = { label -> store.saveVersion(project, label); status = "Version saved" },
             onClose = { showHistory = false })
+    }
+    if (showQuantities) {
+        QuantitiesDialog(pal, project,
+            onExportCsv = { showQuantities = false; startExport("CSV") },
+            onClose = { showQuantities = false })
+    }
+    if (showSheet) {
+        SheetDialog(pal, project,
+            onScale = { denom -> project = project.copy(sheetScale = denom) },
+            onExportPdf = { denom ->
+                showSheet = false
+                startExport(if (denom == 100) "PDF100" else "PDF50")
+            },
+            onClose = { showSheet = false })
+    }
+    if (showWallTypes) {
+        WallTypesDialog(pal, project, selectedWallId,
+            onAssign = { typeId ->
+                selectedWallId?.let { id ->
+                    tryCommit("Wall type assigned") {
+                        setWallType(project, id, typeId)
+                    }
+                }
+                showWallTypes = false
+            },
+            onAdjustThickness = { type, delta ->
+                val layers = type.layers.toMutableList()
+                val idx = layers.indexOfFirst { it.function == "insulation" }
+                    .takeIf { it >= 0 } ?: 0
+                val layer = layers[idx]
+                val newThickness = (layer.thicknessM + delta).coerceAtLeast(0.01)
+                layers[idx] = layer.copy(thicknessM = newThickness)
+                tryCommit("Wall type ${type.name} updated — instances follow") {
+                    updateWallType(project, type.copy(layers = layers))
+                }
+            },
+            onClose = { showWallTypes = false })
+    }
+    if (showComponents) {
+        ComponentsDialog(pal, project, componentTypeId,
+            onPick = { type ->
+                componentTypeId = type.id
+                tool = Tool.COMPONENT
+                view = ViewMode.TOP
+                showComponents = false
+                status = "Tap the plan to place ${type.name}"
+            },
+            onAdjustType = { type, dw, dd ->
+                tryCommit("Component type ${type.name} resized — instances follow") {
+                    updateComponentType(project, type.copy(
+                        widthM = (type.widthM + dw).coerceAtLeast(0.1),
+                        depthM = (type.depthM + dd).coerceAtLeast(0.1)
+                    ))
+                }
+            },
+            onClose = { showComponents = false })
+    }
+    exactLengthWallId?.let { wallId ->
+        val wall = project.walls.firstOrNull { it.id == wallId }
+        if (wall != null) {
+            var text by remember(wallId) { mutableStateOf(fmt(wallLength(wall))) }
+            var error by remember(wallId) { mutableStateOf<String?>(null) }
+            AlertDialog(
+                onDismissRequest = { exactLengthWallId = null },
+                title = { Text("Exact wall length — tap-to-type") },
+                text = {
+                    Column {
+                        OutlinedTextField(
+                            value = text,
+                            onValueChange = { text = it; error = null },
+                            singleLine = true, label = { Text("Length") }
+                        )
+                        Text("3.2m · 320cm · 3200mm · 10'6\" · +200",
+                            color = pal.muted, fontSize = 12.sp)
+                        error?.let {
+                            Text("⚠ $it", color = pal.danger, fontSize = 13.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        Units.parseLengthM(text, currentM = wallLength(wall))
+                            .onSuccess { len ->
+                                tryCommit("Wall length set to ${fmt(len)} m") {
+                                    setWallLength(project, wallId, len)
+                                }
+                                exactLengthWallId = null
+                            }
+                            .onFailure { error = it.message }
+                    }) { Text("Set exact") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { exactLengthWallId = null }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        } else exactLengthWallId = null
     }
 }
 

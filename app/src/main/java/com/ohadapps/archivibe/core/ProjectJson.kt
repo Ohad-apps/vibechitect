@@ -29,7 +29,7 @@ private fun <T> List<T>.toJsonArray(transform: (T) -> JSONObject): JSONArray {
 /** Serialises the whole project to a JSON string. */
 fun Project.toJson(): String {
     val root = JSONObject()
-    root.put("version", 1)
+    root.put("version", 2)
     root.put("id", id)
     root.put("name", name)
     root.put("activeFloorId", activeFloorId)
@@ -57,6 +57,7 @@ fun Project.toJson(): String {
             .put("thicknessM", wall.thicknessM)
             .put("heightM", wall.heightM)
             .put("layer", wall.layer)
+            .put("typeId", wall.typeId ?: JSONObject.NULL)
     })
     root.put("openings", openings.toJsonArray { opening ->
         JSONObject()
@@ -68,6 +69,8 @@ fun Project.toJson(): String {
             .put("heightM", opening.heightM)
             .put("sillM", opening.sillM)
             .put("swing", opening.swing)
+            .put("mark", opening.mark)
+            .put("fireRating", opening.fireRating)
     })
     root.put("rooms", rooms.toJsonArray { room ->
         val polygon = JSONArray()
@@ -97,6 +100,43 @@ fun Project.toJson(): String {
             .put("type", roof.type.name)
             .put("pitchDeg", roof.pitchDeg)
             .put("overhangM", roof.overhangM)
+    })
+
+    root.put("northDeg", northDeg)
+    root.put("sheetScale", sheetScale)
+    root.put("wallTypes", wallTypes.toJsonArray { t ->
+        val layers = JSONArray()
+        t.layers.forEach { l ->
+            layers.put(JSONObject().put("name", l.name).put("material", l.material)
+                .put("thicknessM", l.thicknessM).put("function", l.function))
+        }
+        JSONObject().put("id", t.id).put("name", t.name).put("layers", layers)
+            .put("colorArgb", t.colorArgb).put("external", t.external)
+            .put("loadBearing", t.loadBearing).put("fireRating", t.fireRating)
+    })
+    root.put("gridAxes", gridAxes.toJsonArray { g ->
+        JSONObject().put("id", g.id).put("label", g.label)
+            .put("vertical", g.vertical).put("positionM", g.positionM)
+    })
+    fun anchorJson(a: DimAnchor) = JSONObject()
+        .put("kind", a.kind.name).put("wallId", a.wallId ?: JSONObject.NULL)
+        .put("end", a.end).put("openingId", a.openingId ?: JSONObject.NULL)
+        .put("gridId", a.gridId ?: JSONObject.NULL)
+        .put("point", a.point?.toJsonObject() ?: JSONObject.NULL)
+    root.put("dimensions", dimensions.toJsonArray { d ->
+        JSONObject().put("id", d.id).put("floorId", d.floorId)
+            .put("anchorA", anchorJson(d.anchorA)).put("anchorB", anchorJson(d.anchorB))
+            .put("offsetM", d.offsetM).put("arrows", d.arrows)
+    })
+    root.put("componentTypes", componentTypes.toJsonArray { t ->
+        JSONObject().put("id", t.id).put("name", t.name).put("kind", t.kind.name)
+            .put("widthM", t.widthM).put("depthM", t.depthM)
+            .put("heightM", t.heightM).put("colorArgb", t.colorArgb)
+    })
+    root.put("components", components.toJsonArray { c ->
+        JSONObject().put("id", c.id).put("typeId", c.typeId)
+            .put("floorId", c.floorId).put("at", c.at.toJsonObject())
+            .put("rotationDeg", c.rotationDeg)
     })
 
     return root.toString()
@@ -129,7 +169,8 @@ fun projectFromJson(json: String): Project {
                 b = obj.getJSONObject("b").toVec2(),
                 thicknessM = obj.optDouble("thicknessM", 0.15),
                 heightM = obj.optDouble("heightM", 2.8),
-                layer = obj.optString("layer", "Walls")
+                layer = obj.optString("layer", "Walls"),
+                typeId = obj.optString("typeId").ifBlank { null }
             )
         } ?: emptyList()
 
@@ -142,7 +183,9 @@ fun projectFromJson(json: String): Project {
                 widthM = obj.getDouble("widthM"),
                 heightM = obj.optDouble("heightM", 2.1),
                 sillM = obj.optDouble("sillM", 0.0),
-                swing = obj.optString("swing", "inward_left")
+                swing = obj.optString("swing", "inward_left"),
+                mark = obj.optString("mark", ""),
+                fireRating = obj.optString("fireRating", "")
             )
         } ?: emptyList()
 
@@ -181,6 +224,76 @@ fun projectFromJson(json: String): Project {
             )
         } ?: emptyList()
 
+        fun parseAnchor(obj: JSONObject?): DimAnchor {
+            if (obj == null) return DimAnchor(DimAnchorKind.POINT, point = Vec2(0.0, 0.0))
+            return DimAnchor(
+                kind = runCatching { DimAnchorKind.valueOf(obj.optString("kind")) }
+                    .getOrDefault(DimAnchorKind.POINT),
+                wallId = obj.optString("wallId").ifBlank { null },
+                end = obj.optInt("end", 0),
+                openingId = obj.optString("openingId").ifBlank { null },
+                gridId = obj.optString("gridId").ifBlank { null },
+                point = obj.optJSONObject("point")?.toVec2()
+            )
+        }
+        val wallTypes = root.optJSONArray("wallTypes")?.mapObjects { obj ->
+            WallType(
+                id = obj.getString("id"),
+                name = obj.optString("name", "Wall type"),
+                layers = obj.optJSONArray("layers")?.mapObjects { l ->
+                    WallLayer(
+                        name = l.optString("name", "Layer"),
+                        material = l.optString("material", "Masonry"),
+                        thicknessM = l.optDouble("thicknessM", 0.15),
+                        function = l.optString("function", "structure")
+                    )
+                } ?: listOf(WallLayer("Core", "Masonry", 0.15)),
+                colorArgb = obj.optLong("colorArgb", 0xFF475569),
+                external = obj.optBoolean("external", false),
+                loadBearing = obj.optBoolean("loadBearing", false),
+                fireRating = obj.optString("fireRating", "")
+            )
+        } ?: defaultWallTypes()
+        val gridAxes = root.optJSONArray("gridAxes")?.mapObjects { obj ->
+            GridAxis(
+                id = obj.getString("id"),
+                label = obj.optString("label", "?"),
+                vertical = obj.optBoolean("vertical", true),
+                positionM = obj.optDouble("positionM", 0.0)
+            )
+        } ?: emptyList()
+        val dimensions = root.optJSONArray("dimensions")?.mapObjects { obj ->
+            Dimension(
+                id = obj.getString("id"),
+                floorId = obj.optString("floorId", ""),
+                anchorA = parseAnchor(obj.optJSONObject("anchorA")),
+                anchorB = parseAnchor(obj.optJSONObject("anchorB")),
+                offsetM = obj.optDouble("offsetM", 0.6),
+                arrows = obj.optBoolean("arrows", true)
+            )
+        } ?: emptyList()
+        val componentTypes = root.optJSONArray("componentTypes")?.mapObjects { obj ->
+            ComponentType(
+                id = obj.getString("id"),
+                name = obj.optString("name", "Component"),
+                kind = runCatching { ComponentKind.valueOf(obj.optString("kind")) }
+                    .getOrDefault(ComponentKind.TABLE),
+                widthM = obj.optDouble("widthM", 1.0),
+                depthM = obj.optDouble("depthM", 1.0),
+                heightM = obj.optDouble("heightM", 0.9),
+                colorArgb = obj.optLong("colorArgb", 0xFF64748B)
+            )
+        } ?: defaultComponentTypes()
+        val components = root.optJSONArray("components")?.mapObjects { obj ->
+            ComponentInstance(
+                id = obj.getString("id"),
+                typeId = obj.getString("typeId"),
+                floorId = obj.optString("floorId", ""),
+                at = obj.optJSONObject("at")?.toVec2() ?: Vec2(0.0, 0.0),
+                rotationDeg = obj.optDouble("rotationDeg", 0.0)
+            )
+        } ?: emptyList()
+
         return Project(
             id = root.optString("id", "project"),
             name = root.optString("name", "Untitled plan"),
@@ -200,6 +313,13 @@ fun projectFromJson(json: String): Project {
             lockedLayers = root.optJSONArray("lockedLayers")?.let { a ->
                 (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }.toSet()
             } ?: emptySet(),
+            wallTypes = wallTypes,
+            gridAxes = gridAxes,
+            dimensions = dimensions,
+            componentTypes = componentTypes,
+            components = components,
+            northDeg = root.optDouble("northDeg", 0.0),
+            sheetScale = root.optInt("sheetScale", 50),
             updatedAt = root.optLong("updatedAt", System.currentTimeMillis())
         )
     } catch (e: JSONException) {

@@ -21,7 +21,7 @@ data class Floor(
     val heightM: Double = 2.8
 )
 
-/** A straight wall segment from [a] to [b] on one floor. */
+/** A straight wall segment from [a] to [b] on one floor. [typeId] references a [WallType]. */
 data class Wall(
     val id: String,
     val floorId: String,
@@ -29,7 +29,89 @@ data class Wall(
     val b: Vec2,
     val thicknessM: Double = 0.15,
     val heightM: Double = 2.8,
-    val layer: String = "Walls"
+    val layer: String = "Walls",
+    val typeId: String? = null
+)
+
+/** One layer of a composite wall build-up (exterior to interior). */
+data class WallLayer(
+    val name: String,
+    val material: String,
+    val thicknessM: Double,
+    val function: String = "structure" // structure|insulation|membrane|finish|air
+)
+
+/**
+ * A wall type: ordered composite layers, total thickness, material, colour
+ * and performance flags. Editing a type updates every wall instance.
+ */
+data class WallType(
+    val id: String,
+    val name: String,
+    val layers: List<WallLayer>,
+    val colorArgb: Long = 0xFF475569,
+    val external: Boolean = false,
+    val loadBearing: Boolean = false,
+    val fireRating: String = ""
+) {
+    val thicknessM: Double get() = layers.sumOf { it.thicknessM }
+    val materialSummary: String get() = layers.joinToString(" + ") { it.material }
+}
+
+/** A datum grid axis: vertical line x=[positionM] labelled A/B/C, or horizontal y labelled 1/2/3. */
+data class GridAxis(
+    val id: String,
+    val label: String,
+    val vertical: Boolean,
+    val positionM: Double
+)
+
+enum class DimAnchorKind { WALL_END, WALL_MID, OPENING_CENTER, GRID, POINT }
+
+/**
+ * One end of an associative dimension, bound to model geometry so the
+ * dimension follows edits. WALL_END uses [end] 0=a, 1=b. GRID resolves to
+ * the axis line at the other anchor's coordinate. POINT is a free point.
+ */
+data class DimAnchor(
+    val kind: DimAnchorKind,
+    val wallId: String? = null,
+    val end: Int = 0,
+    val openingId: String? = null,
+    val gridId: String? = null,
+    val point: Vec2? = null
+)
+
+/** Associative linear dimension between two anchors, drawn [offsetM] to the left of a->b. */
+data class Dimension(
+    val id: String,
+    val floorId: String,
+    val anchorA: DimAnchor,
+    val anchorB: DimAnchor,
+    val offsetM: Double = 0.6,
+    val arrows: Boolean = true
+)
+
+enum class ComponentKind { COLUMN, STAIR, TABLE, SOFA, BED, WC, SINK, DESK, SHELF }
+
+/** A library component type (block definition) with footprint and height. */
+data class ComponentType(
+    val id: String,
+    val name: String,
+    val kind: ComponentKind,
+    val widthM: Double,
+    val depthM: Double,
+    val heightM: Double = 0.9,
+    val colorArgb: Long = 0xFF64748B
+)
+
+/** A placed instance of a [ComponentType]; editing the type updates all instances. */
+data class ComponentInstance(
+    val id: String,
+    val typeId: String,
+    val floorId: String,
+    val at: Vec2,
+    val rotationDeg: Double = 0.0
 )
 
 enum class OpeningType { DOOR, WINDOW }
@@ -48,7 +130,9 @@ data class Opening(
     val widthM: Double,
     val heightM: Double,
     val sillM: Double = 0.0,
-    val swing: String = "inward_left"
+    val swing: String = "inward_left",
+    val mark: String = "",
+    val fireRating: String = ""
 )
 
 /** A named room outline. [polygon] vertices are in order (either winding). */
@@ -107,5 +191,14 @@ data class Project(
     val autoMerge: Boolean = false,
     val hiddenLayers: Set<String> = emptySet(),
     val lockedLayers: Set<String> = emptySet(),
+    val wallTypes: List<WallType> = defaultWallTypes(),
+    val gridAxes: List<GridAxis> = emptyList(),
+    val dimensions: List<Dimension> = emptyList(),
+    val componentTypes: List<ComponentType> = defaultComponentTypes(),
+    val components: List<ComponentInstance> = emptyList(),
+    /** Project north rotation in degrees clockwise from plan +Y. */
+    val northDeg: Double = 0.0,
+    /** Sheet scale denominator for PDF sheets (50 = 1:50). */
+    val sheetScale: Int = 50,
     val updatedAt: Long = System.currentTimeMillis()
 )
