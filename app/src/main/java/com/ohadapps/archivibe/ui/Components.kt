@@ -126,7 +126,8 @@ fun MenuBar(
     onNew: () -> Unit, onDemo: () -> Unit, onOpen: () -> Unit, onImport: () -> Unit,
     onSaveVersion: () -> Unit, onHistory: () -> Unit, onExport: (String) -> Unit,
     gridM: Double, snap: Boolean, onGrid: (Double) -> Unit, onSnap: (Boolean) -> Unit,
-    onFit: () -> Unit, onAddFloor: () -> Unit, onAddRoof: (RoofType) -> Unit, onAddStairs: () -> Unit
+    onFit: () -> Unit, onAddFloor: () -> Unit, onAddRoof: (RoofType) -> Unit, onAddStairs: () -> Unit,
+    autoMerge: Boolean = false, onCad: (String) -> Unit = {}
 ) {
     Row(
         Modifier.fillMaxWidth().background(pal.panel).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -152,6 +153,27 @@ fun MenuBar(
             "Add flat roof" to { onAddRoof(RoofType.FLAT) },
             "Add pitched roof" to { onAddRoof(RoofType.PITCHED) },
             "Add stairs" to onAddStairs
+        ))
+        MenuButton(pal, "CAD", listOf(
+            "Merge selected rooms (Pathfinder)" to { onCad("merge") },
+            (if (autoMerge) "Auto Merge: ON → turn off" else "Auto Merge: OFF → turn on") to { onCad("automerge") },
+            "Duplicate selected room" to { onCad("duplicate") },
+            "Mirror selected room" to { onCad("mirror") },
+            "Offset selected room +0.5 m" to { onCad("offset_out") },
+            "Offset selected room -0.5 m" to { onCad("offset_in") },
+            "Split selected room" to { onCad("split_room") },
+            "Array selected room 2x2" to { onCad("array") },
+            "Align selected: left" to { onCad("align_left") },
+            "Align selected: top" to { onCad("align_top") },
+            "Distribute selected horizontally" to { onCad("distribute") },
+            "Group selected rooms" to { onCad("group") },
+            "Ungroup selected rooms" to { onCad("ungroup") },
+            "Trim selected wall" to { onCad("trim") },
+            "Extend selected wall" to { onCad("extend") },
+            "Split selected wall" to { onCad("split_wall") },
+            "Layers: hide/show Rooms" to { onCad("layer_rooms") },
+            "Layers: hide/show Walls" to { onCad("layer_walls") },
+            "Layers: lock/unlock Rooms" to { onCad("lock_rooms") }
         ))
         MenuButton(pal, "⇪ Export", listOf(
             "PDF sheet" to { onExport("PDF") }, "PNG image" to { onExport("PNG") },
@@ -194,11 +216,11 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                 .padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            listOf(Tool.SELECT, Tool.ROOM, Tool.CIRCLE, Tool.WALL, Tool.DOOR, Tool.WINDOW, Tool.STAIR, Tool.ERASE)
+            listOf(Tool.SELECT, Tool.VIBE, Tool.ROOM, Tool.CIRCLE, Tool.WALL, Tool.DOOR, Tool.WINDOW, Tool.STAIR, Tool.MEASURE, Tool.ERASE)
                 .forEach { t ->
                     val selected = t == tool
                     Column(
-                        Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (selected) pal.accentSoft else Color.Transparent)
                             .border(if (selected) 1.5.dp else 0.dp,
                                 if (selected) pal.accent else Color.Transparent, RoundedCornerShape(10.dp))
