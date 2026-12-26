@@ -113,7 +113,7 @@ data class ChatMsg(val fromUser: Boolean, val text: String)
 private data class PendingExport(val fileName: String, val bytes: () -> ByteArray)
 
 @Composable
-fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?) {
+fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, startScreen: String? = null) {
     val context = LocalContext.current
     val store = remember { ProjectStore(context) }
     val settings = remember { SecureSettings(context) }
@@ -153,7 +153,7 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?) {
     var showSettings by remember { mutableStateOf(false) }
     var showProjects by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
-    var showModels by remember { mutableStateOf(false) }
+    var showModels by remember { mutableStateOf(startScreen == "models") }
     var modelName by remember { mutableStateOf(settings.model) }
     var pendingExport by remember { mutableStateOf<PendingExport?>(null) }
 

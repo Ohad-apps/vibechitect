@@ -210,7 +210,7 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                     }
                 }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                 .border(1.dp, pal.panelBorder, RoundedCornerShape(14.dp)).padding(10.dp)
@@ -234,17 +234,17 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                 Spacer(Modifier.height(4.dp))
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(8.dp))
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                 .background(pal.accentSoft).border(1.5.dp, pal.accent, RoundedCornerShape(12.dp))
-                .clickable { onVibeSketch() }.padding(vertical = 13.dp),
+                .clickable { onVibeSketch() }.padding(vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             Text("✦ VIBE SKETCH", color = pal.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.weight(1f))
-        Text("Pen draws\nFinger pans", color = pal.muted, fontSize = 10.sp)
+        Text("Pen draws · Finger pans", color = pal.muted, fontSize = 9.sp, maxLines = 1)
     }
     Box(Modifier.width(1.dp).fillMaxHeight().background(pal.panelBorder))
 }

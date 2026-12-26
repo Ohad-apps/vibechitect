@@ -79,7 +79,7 @@ fun AiTerminal(
     ) {
         Text("VIBE SKETCH AI · TERMINAL", color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (hasKey) "NVIDIA BUILD BYOK" else "Local commands ready · add NVIDIA key in ⚙",
+            Text(if (hasKey) "NVIDIA BYOK" else "Local commands ready",
                 color = pal.muted, fontSize = 12.sp)
             if (modelName.isNotBlank()) {
                 Spacer(Modifier.width(8.dp))

@@ -11,6 +11,7 @@ class MainActivity : ComponentActivity() {
         val demo = intent?.getBooleanExtra("demo", false) ?: false
         val dark = if (intent?.hasExtra("dark") == true) intent.getBooleanExtra("dark", false) else null
         val view = intent?.getStringExtra("view")
-        setContent { EditorScreen(startDemo = demo, startDark = dark, startView = view) }
+        val screen = intent?.getStringExtra("screen")
+        setContent { EditorScreen(startDemo = demo, startDark = dark, startView = view, startScreen = screen) }
     }
 }
