@@ -13,6 +13,10 @@ The engineering specification (professional CAD, phases 0–4) is in
 `docs/vibechitect-spec.pdf`. This release implements phases 0–2 depth:
 foundations, friendly sketch-to-plan, and professional documentation.
 
+## User guide
+
+**[Read the User Guide (PDF)](docs/vibechitect-user-guide.pdf)** — installation, drawing, SIZE/BEVEL, Merge/Auto Merge, Vibe Sketch bubble and compass commands, model life checks, CAD tools, snap/inference, dimensions and sheets, quantities, export, history and troubleshooting, with real screenshots.
+
 ## Professional foundations
 
 - **Semantic wall graph** — shared junction nodes, typed wall edges,
