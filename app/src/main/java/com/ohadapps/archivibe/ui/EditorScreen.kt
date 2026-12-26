@@ -72,6 +72,7 @@ import com.ohadapps.vibechitect.core.RoofType
 import com.ohadapps.vibechitect.core.Room
 import com.ohadapps.vibechitect.core.Vec2
 import com.ohadapps.vibechitect.core.Wall
+import com.ohadapps.vibechitect.core.addCircleRoom
 import com.ohadapps.vibechitect.core.addFloor
 import com.ohadapps.vibechitect.core.addOpening
 import com.ohadapps.vibechitect.core.addRoof
@@ -337,7 +338,9 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                                 }
                             },
                             onCircleRoom = { center, r ->
-                                tryCommit("Round room ⌀${fmt(r * 2)}m") { circleRoom(project, center, r) }
+                                tryCommit("Round room ⌀${fmt(r * 2)}m") {
+                                    addCircleRoom(project, project.activeFloorId, center, r)
+                                }
                             },
                             onWallLine = { a, b ->
                                 tryCommit("Wall ${fmt(hypot(b.x - a.x, b.y - a.y))}m") {
@@ -432,21 +435,6 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
             onSaveVersion = { label -> store.saveVersion(project, label); status = "Version saved" },
             onClose = { showHistory = false })
     }
-}
-
-private fun circleRoom(project: Project, center: Vec2, radius: Double): Project {
-    val segments = 16
-    val pts = (0 until segments).map { i ->
-        val ang = 2 * Math.PI * i / segments
-        Vec2(center.x + cos(ang) * radius, center.y + sin(ang) * radius)
-    }
-    var next = project
-    for (i in pts.indices) {
-        next = addWall(next, project.activeFloorId, pts[i], pts[(i + 1) % segments])
-    }
-    val room = Room(UUID.randomUUID().toString(), project.activeFloorId,
-        "Room ${project.rooms.size + 1}", pts)
-    return next.copy(rooms = next.rooms + room)
 }
 
 private fun handleTap(
