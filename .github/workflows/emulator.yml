@@ -37,27 +37,27 @@ jobs:
             adb shell settings put system accelerometer_rotation 0
             adb shell settings put system user_rotation 1
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -n com.ohadapps.vibechitect/.MainActivity --ez demo true
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true
             sleep 10
             adb shell screencap -p /sdcard/vibechitect_light.png
             adb pull /sdcard/vibechitect_light.png vibechitect_light.png
             adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -n com.ohadapps.vibechitect/.MainActivity --ez demo true --ez dark true
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --ez dark true
             sleep 8
             adb shell screencap -p /sdcard/vibechitect_dark.png
             adb pull /sdcard/vibechitect_dark.png vibechitect_dark.png
             adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es view 3d
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es view 3d
             sleep 8
             adb shell screencap -p /sdcard/vibechitect_3d.png
             adb pull /sdcard/vibechitect_3d.png vibechitect_3d.png
-            adb shell am force-stop com.ohadapps.archivibe
-            adb shell am start -f 0x10008000 -n com.ohadapps.archivibe/.MainActivity --ez demo true --es view front
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es view front
             sleep 8
             adb shell screencap -p /sdcard/vibechitect_front.png
             adb pull /sdcard/vibechitect_front.png vibechitect_front.png
-            adb shell am force-stop com.ohadapps.archivibe
-            adb shell am start -f 0x10008000 -n com.ohadapps.archivibe/.MainActivity --ez demo true --es screen models
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen models
             sleep 8
             adb shell screencap -p /sdcard/vibechitect_models.png
             adb pull /sdcard/vibechitect_models.png vibechitect_models.png
