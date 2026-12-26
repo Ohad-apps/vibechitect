@@ -249,6 +249,7 @@ fun ThreeDCanvas(
                 projectPoint(camera, cx, cy, p.x, p.y, p.z).depth
             data class Face(val pts: List<P3>, val color: Color, val stroke: Boolean = true)
             val faces = mutableListOf<Face>()
+            val backgroundFaces = mutableListOf<Face>()
             fun shade(base: Color, f: Float) = Color(
                 (base.red * f).coerceIn(0f, 1f), (base.green * f).coerceIn(0f, 1f),
                 (base.blue * f).coerceIn(0f, 1f), base.alpha
@@ -259,7 +260,7 @@ fun ThreeDCanvas(
             val maxX = walls.maxOf { max(it.a.x, it.b.x) } + 1.5
             val minY = walls.minOf { min(it.a.y, it.b.y) } - 1.5
             val maxY = walls.maxOf { max(it.a.y, it.b.y) } + 1.5
-            faces += Face(
+            backgroundFaces += Face(
                 listOf(
                     P3(minX, minY, -0.05), P3(maxX, minY, -0.05),
                     P3(maxX, maxY, -0.05), P3(minX, maxY, -0.05)
@@ -271,7 +272,7 @@ fun ThreeDCanvas(
                 // floor slab from room polygons
                 project.rooms.filter { it.floorId == floor.id }.forEach { room ->
                     if (room.polygon.size >= 3) {
-                        faces += Face(
+                        backgroundFaces += Face(
                             room.polygon.map { P3(it.x, it.y, baseZ + 0.02) },
                             shade(palette.accentSoft, if (palette.dark) 1.4f else 0.96f),
                             stroke = false
@@ -376,19 +377,20 @@ fun ThreeDCanvas(
                 }
             }
 
-            // Painter: farthest faces first.
-            faces.sortedByDescending { f -> f.pts.map { depth(it) }.average() }
-                .forEach { face ->
-                    val path = Path().apply {
-                        val first = project3(face.pts.first()); moveTo(first.x, first.y)
-                        face.pts.drop(1).forEach { val o = project3(it); lineTo(o.x, o.y) }
-                        close()
-                    }
-                    drawPath(path, face.color)
-                    if (face.stroke) {
-                        drawPath(path, palette.wall.copy(alpha = 0.55f), style = Stroke(1.4f))
-                    }
+            // Painter: ground/floor slabs first, then farthest faces first.
+            (backgroundFaces + faces.sortedByDescending { f ->
+                f.pts.map { depth(it) }.average()
+            }).forEach { face ->
+                val path = Path().apply {
+                    val first = project3(face.pts.first()); moveTo(first.x, first.y)
+                    face.pts.drop(1).forEach { val o = project3(it); lineTo(o.x, o.y) }
+                    close()
                 }
+                drawPath(path, face.color)
+                if (face.stroke) {
+                    drawPath(path, palette.wall.copy(alpha = 0.55f), style = Stroke(1.4f))
+                }
+            }
             drawContext.canvas.nativeCanvas.apply {
                 val paint = android.graphics.Paint().apply {
                     color = android.graphics.Color.argb(
@@ -399,7 +401,7 @@ fun ThreeDCanvas(
                 }
                 val viewName = selectedPreset?.label ?: "Free orbit"
                 drawText(
-                    "$viewName · drag to orbit · pinch to zoom · double-tap resets",
+                    "$viewName · drag · pinch zoom · double-tap resets",
                     24f, size.height - 22f, paint
                 )
             }
@@ -410,7 +412,7 @@ fun ThreeDCanvas(
             Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             CameraPreset.entries.forEach { preset ->
                 val active = preset == selectedPreset
@@ -426,12 +428,12 @@ fun ThreeDCanvas(
                             RoundedCornerShape(999.dp)
                         )
                         .clickable { flyTo(preset) }
-                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                        .padding(horizontal = 9.dp, vertical = 6.dp)
                 ) {
                     Text(
                         preset.label,
                         color = if (active) Color.White else palette.text,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1
                     )

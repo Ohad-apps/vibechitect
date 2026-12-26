@@ -32,12 +32,12 @@ enum class CameraPreset(
     val pitchDeg: Double,
     val zoom: Double
 ) {
-    TOP("Top", yawDeg = 0.0, pitchDeg = 88.5, zoom = 1.25),
-    FRONT("Front", yawDeg = 0.0, pitchDeg = 10.0, zoom = 1.15),
-    SIDE("Side", yawDeg = -90.0, pitchDeg = 10.0, zoom = 1.15),
+    TOP("Top", yawDeg = 0.0, pitchDeg = 88.5, zoom = 1.45),
+    FRONT("Front", yawDeg = 0.0, pitchDeg = 10.0, zoom = 1.4),
+    SIDE("Side", yawDeg = -90.0, pitchDeg = 10.0, zoom = 1.4),
     ISOMETRIC("Isometric", yawDeg = -45.0, pitchDeg = 35.3, zoom = 1.0),
     CORNER("Corner", yawDeg = -28.0, pitchDeg = 18.0, zoom = 1.45),
-    EYE_LEVEL("Eye-level", yawDeg = -15.0, pitchDeg = 4.0, zoom = 1.3);
+    EYE_LEVEL("Eye-level", yawDeg = -15.0, pitchDeg = 4.0, zoom = 1.5);
 
     fun state(): CameraState = CameraState(
         yawRad = Math.toRadians(yawDeg),
