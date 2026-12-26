@@ -41,7 +41,7 @@ fun ElevationCanvas(project: Project, palette: Palette, mode: ViewMode, modifier
         val maxH = walls.maxOf { max(horiz(it.a), horiz(it.b)) } + 1.0
         val totalHeight = floors.sumOf { it.heightM } + 2.2
         val scale = min(size.width / (maxH - minH).toFloat(), size.height / totalHeight.toFloat())
-        val groundY = size.height - 90f
+        val groundY = size.height * 0.74f
         fun sx(h: Double) = ((h - minH) * scale).toFloat()
         fun sz(z: Double) = groundY - (z * scale).toFloat()
 
