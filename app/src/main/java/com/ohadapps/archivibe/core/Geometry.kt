@@ -98,3 +98,48 @@ fun nearestCorner(p: Project, floorId: String, point: Vec2, maxDistM: Double): V
 /** True if the 1D intervals [aStart,aEnd] and [bStart,bEnd] overlap by more than [EPS]. */
 internal fun intervalsOverlap(aStart: Double, aEnd: Double, bStart: Double, bEnd: Double): Boolean =
     min(aEnd, bEnd) - max(aStart, bStart) > EPS
+
+/** Signed doubled area of triangle a-b-c; sign gives orientation. */
+private fun orient(a: Vec2, b: Vec2, c: Vec2): Double =
+    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+
+/**
+ * True if segments [a1]-[a2] and [b1]-[b2] cross at a point interior to
+ * both. Touching at endpoints or collinear overlap does not count, so
+ * adjacent room edges sharing a corner are not "intersecting".
+ */
+internal fun segmentsProperlyIntersect(a1: Vec2, a2: Vec2, b1: Vec2, b2: Vec2): Boolean {
+    val d1 = orient(b1, b2, a1)
+    val d2 = orient(b1, b2, a2)
+    val d3 = orient(a1, a2, b1)
+    val d4 = orient(a1, a2, b2)
+    return ((d1 > EPS && d2 < -EPS) || (d1 < -EPS && d2 > EPS)) &&
+        ((d3 > EPS && d4 < -EPS) || (d3 < -EPS && d4 > EPS))
+}
+
+/**
+ * True if the closed [polygon] crosses itself (a "bow-tie" or similar),
+ * which would make its area and room detection meaningless.
+ */
+internal fun polygonSelfIntersects(polygon: List<Vec2>): Boolean {
+    val n = polygon.size
+    if (n < 4) return false
+    for (i in 0 until n) {
+        val a1 = polygon[i]
+        val a2 = polygon[(i + 1) % n]
+        for (j in i + 1 until n) {
+            // Skip edges that share a vertex (adjacent, incl. wrap-around).
+            if (j == i + 1 || (i == 0 && j == n - 1)) continue
+            val b1 = polygon[j]
+            val b2 = polygon[(j + 1) % n]
+            if (segmentsProperlyIntersect(a1, a2, b1, b2)) return true
+        }
+    }
+    return false
+}
+
+/** True if two walls occupy the same segment on the same floor, either direction. */
+internal fun sameSegment(w1: Wall, w2: Wall): Boolean =
+    w1.floorId == w2.floorId &&
+        ((w1.a.approxEquals(w2.a) && w1.b.approxEquals(w2.b)) ||
+            (w1.a.approxEquals(w2.b) && w1.b.approxEquals(w2.a)))
