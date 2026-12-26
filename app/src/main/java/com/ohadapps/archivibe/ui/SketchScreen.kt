@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -194,8 +195,8 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
         mutableStateOf<Pair<List<AiAction>, Project>?>(
             if (startScreen == "ai") {
                 val actions = listOf(
-                    AiAction("add_window", mapOf("wall_index" to 2.0, "width" to 1.8)),
-                    AiAction("add_door", mapOf("wall_index" to 0.0, "width" to 0.9))
+                    AiAction("add_window", mapOf("wall_index" to 4.0, "width" to 1.8)),
+                    AiAction("add_window", mapOf("wall_index" to 6.0, "width" to 1.2))
                 )
                 applyAiActions(initial.project, actions).getOrNull()
                     ?.let { actions to it }
@@ -237,7 +238,7 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
     LaunchedEffect(canvasSize) {
         if (!fitted && canvasSize.width > 0) {
             scalePx.floatValue = min(canvasSize.width / 13.5f, canvasSize.height / 9.0f)
-            origin.value = Offset(canvasSize.width * 0.16f, canvasSize.height * 0.84f)
+            origin.value = Offset(canvasSize.width * 0.15f, canvasSize.height * 0.74f)
             fitted = true
         }
     }
@@ -760,14 +761,19 @@ private fun MinimalButton(
             onClick = onClick, enabled = enabled,
             colors = ButtonDefaults.buttonColors(containerColor = pal.accent),
             shape = RoundedCornerShape(12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
             modifier = Modifier.height(46.dp)
-        ) { Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        ) { Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
     } else {
         OutlinedButton(
             onClick = onClick, enabled = enabled,
             shape = RoundedCornerShape(12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
             modifier = Modifier.height(46.dp)
-        ) { Text(label, fontSize = 14.sp, color = if (enabled) pal.text else pal.muted) }
+        ) {
+            Text(label, fontSize = 14.sp, maxLines = 1,
+                color = if (enabled) pal.text else pal.muted)
+        }
     }
 }
 
@@ -1044,8 +1050,8 @@ fun CleanPlanCanvas(project: Project, pal: Palette, modifier: Modifier = Modifie
             drawLine(pal.dimension, Offset(dimX - 8f, sy(minY)), Offset(dimX + 8f, sy(minY)), 2f)
             drawLine(pal.dimension, Offset(dimX - 8f, sy(maxY)), Offset(dimX + 8f, sy(maxY)), 2f)
             save()
-            rotate(-90f, dimX - 16f, (sy(minY) + sy(maxY)) / 2)
-            drawText("${fmt(maxY - minY)} m", dimX - 16f, (sy(minY) + sy(maxY)) / 2, dimPaint)
+            rotate(-90f, dimX + 20f, (sy(minY) + sy(maxY)) / 2)
+            drawText("${fmt(maxY - minY)} m", dimX + 20f, (sy(minY) + sy(maxY)) / 2, dimPaint)
             restore()
             // North arrow
             val nx = size.width - 42f; val ny = 52f

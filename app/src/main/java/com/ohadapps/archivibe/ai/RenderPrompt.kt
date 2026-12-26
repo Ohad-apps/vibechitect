@@ -32,12 +32,12 @@ enum class RenderStyle(val label: String, val prompt: String) {
             "pale gravel garden, one sculptural pine"
     ),
     MEDITERRANEAN(
-        "Mediterranean stone",
+        "Mediterranean",
         "Mediterranean stone house, local limestone walls, terracotta roof tiles, " +
             "arched openings, cypress trees, warm evening light"
     ),
     SCANDINAVIAN(
-        "Scandinavian wood",
+        "Scandinavian",
         "Scandinavian timber architecture, vertical cedar cladding, " +
             "steep dark roof, cosy warm window light, green lawn"
     )
