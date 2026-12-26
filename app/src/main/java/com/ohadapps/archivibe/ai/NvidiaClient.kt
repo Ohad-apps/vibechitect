@@ -1,6 +1,7 @@
 package com.ohadapps.vibechitect.ai
 
 import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.Vec2
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,7 +19,8 @@ object NvidiaClient {
         .readTimeout(90, TimeUnit.SECONDS)
         .build()
 
-    suspend fun ask(apiKey: String, model: String, project: Project, command: String): Result<String> =
+    suspend fun ask(apiKey: String, model: String, project: Project, command: String,
+                    log: ActionLog? = null, focusRegion: List<Vec2>? = null): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val body = JSONObject()
@@ -26,7 +28,7 @@ object NvidiaClient {
                     .put("temperature", 0.1)
                     .put("max_tokens", 1200)
                     .put("messages", JSONArray()
-                        .put(JSONObject().put("role", "system").put("content", buildSystemPrompt(project)))
+                        .put(JSONObject().put("role", "system").put("content", buildSystemPrompt(project, log, focusRegion)))
                         .put(JSONObject().put("role", "user").put("content", command)))
                 val req = Request.Builder()
                     .url("https://integrate.api.nvidia.com/v1/chat/completions")
