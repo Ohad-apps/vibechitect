@@ -197,7 +197,7 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                 .forEach { t ->
                     val selected = t == tool
                     Column(
-                        Modifier.size(47.dp).clip(RoundedCornerShape(10.dp))
+                        Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (selected) pal.accentSoft else Color.Transparent)
                             .border(if (selected) 1.5.dp else 0.dp,
                                 if (selected) pal.accent else Color.Transparent, RoundedCornerShape(10.dp))
