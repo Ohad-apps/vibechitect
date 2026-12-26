@@ -224,7 +224,7 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                         .background(if (selected) pal.accentSoft else Color.Transparent)
                         .border(if (selected) 1.5.dp else 0.dp,
                             if (selected) pal.accent else Color.Transparent, RoundedCornerShape(9.dp))
-                        .clickable { onTool(t) }.padding(horizontal = 8.dp, vertical = 9.dp),
+                        .clickable { onTool(t) }.padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(t.glyph, color = pal.accent, fontSize = 16.sp)
@@ -234,7 +234,7 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
                 Spacer(Modifier.height(4.dp))
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.weight(1f))
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                 .background(pal.accentSoft).border(1.5.dp, pal.accent, RoundedCornerShape(12.dp))
@@ -243,7 +243,7 @@ fun ToolRail(pal: Palette, tool: Tool, onTool: (Tool) -> Unit, onVibeSketch: () 
         ) {
             Text("✦ VIBE SKETCH", color = pal.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(6.dp))
         Text("Pen draws · Finger pans", color = pal.muted, fontSize = 9.sp, maxLines = 1)
     }
     Box(Modifier.width(1.dp).fillMaxHeight().background(pal.panelBorder))
