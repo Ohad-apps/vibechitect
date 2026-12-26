@@ -347,7 +347,6 @@ fun WallCard(
             Spacer(Modifier.width(8.dp))
             TextButton(onClick = onExactLength) { Text("Exact…", maxLines = 1) }
             TextButton(onClick = onCycleType) { Text("Type ▸", maxLines = 1) }
-            TextButton(onClick = onDimension) { Text("Dim.", maxLines = 1) }
             TextButton(onClick = onDelete) {
                 Text("Delete", color = pal.danger, maxLines = 1)
             }
