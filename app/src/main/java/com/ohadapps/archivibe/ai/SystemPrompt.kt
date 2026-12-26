@@ -2,6 +2,7 @@ package com.ohadapps.vibechitect.ai
 
 import com.ohadapps.vibechitect.core.OpeningType
 import com.ohadapps.vibechitect.core.Project
+import com.ohadapps.vibechitect.core.Vec2
 import com.ohadapps.vibechitect.core.roomArea
 import com.ohadapps.vibechitect.core.wallLength
 
@@ -11,7 +12,7 @@ import com.ohadapps.vibechitect.core.wallLength
  * dimensions) so the model can reference walls by `wall_index`.
  * The model must answer with JSON only; [parseAiJson] enforces it.
  */
-fun buildSystemPrompt(p: Project): String {
+fun buildSystemPrompt(p: Project, log: ActionLog? = null, focusRegion: List<Vec2>? = null): String {
     val sb = StringBuilder()
     sb.appendLine(
         """
@@ -42,6 +43,11 @@ fun buildSystemPrompt(p: Project): String {
         - add_roof: args pitched (1 = pitched roof, 0 = flat roof)
         - add_stairs: args x,y (stair origin on the active floor)
         - delete_wall: args wall_index; or text wall_id
+        - merge_rooms: text rooms = comma-separated room ids or names (Pathfinder union)
+        - move_room: text room; args dx, dy
+        - add_door/add_window/move_wall/delete_wall may instead use text room +
+          text direction (north/south/east/west) to target e.g. the north wall
+          of Room 1. Prefer room+direction when the user speaks in compass terms.
 
         Rules:
         - wall_index refers to the numbered walls of the ACTIVE floor listed below.
@@ -53,56 +59,7 @@ fun buildSystemPrompt(p: Project): String {
         """.trimIndent()
     )
     sb.appendLine()
-    sb.appendLine("Current model:")
-    sb.appendLine("Project \"${escape(p.name)}\", ${p.floors.size} floor(s).")
-    val active = p.floors.firstOrNull { it.id == p.activeFloorId }
-    for (floor in p.floors.sortedBy { it.level }) {
-        val marker = if (floor.id == p.activeFloorId) " (ACTIVE)" else ""
-        sb.appendLine(
-            "Floor level ${floor.level} \"${escape(floor.name)}\"$marker, " +
-                "elevation ${fmt(floor.elevationM)} m, height ${fmt(floor.heightM)} m"
-        )
-        val rooms = p.rooms.filter { it.floorId == floor.id }
-        if (rooms.isEmpty()) {
-            sb.appendLine("  Rooms: none")
-        } else {
-            for (room in rooms) {
-                val xs = room.polygon.map { it.x }
-                val ys = room.polygon.map { it.y }
-                val bounds = if (xs.isEmpty()) "" else
-                    " bounds x ${fmt(xs.min())}..${fmt(xs.max())}, y ${fmt(ys.min())}..${fmt(ys.max())}"
-                sb.appendLine(
-                    "  Room \"${escape(room.name)}\" area ${fmt(roomArea(room))} m²$bounds"
-                )
-            }
-        }
-        val walls = p.walls.filter { it.floorId == floor.id }
-        if (walls.isEmpty()) {
-            sb.appendLine("  Walls: none")
-        } else {
-            walls.forEachIndexed { i, w ->
-                val openings = p.openings.filter { it.wallId == w.id }
-                val openingText = if (openings.isEmpty()) "" else openings.joinToString(
-                    prefix = " openings: ", separator = ", "
-                ) { o ->
-                    val kind = if (o.type == OpeningType.DOOR) "door" else "window"
-                    "$kind ${fmt(o.widthM)} m at offset ${fmt(o.offsetM)}"
-                }
-                sb.appendLine(
-                    "  Wall #$i id=${w.id} from (${fmt(w.a.x)}, ${fmt(w.a.y)}) " +
-                        "to (${fmt(w.b.x)}, ${fmt(w.b.y)}), length ${fmt(wallLength(w))} m$openingText"
-                )
-            }
-        }
-        val stairs = p.stairs.filter { it.floorId == floor.id }
-        if (stairs.isNotEmpty()) {
-            sb.appendLine("  Stairs: ${stairs.size}")
-        }
-        p.roofs.firstOrNull { it.floorId == floor.id }?.let { roof ->
-            sb.appendLine("  Roof: ${roof.type.name.lowercase()}")
-        }
-    }
-    if (active == null) sb.appendLine("(No active floor selected.)")
+    sb.appendLine(describeWorld(p, log, focusRegion))
     return sb.toString().trimEnd()
 }
 
