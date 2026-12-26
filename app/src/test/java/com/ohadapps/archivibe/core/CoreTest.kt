@@ -484,4 +484,24 @@ class CoreTest {
         // The untouched demo stays valid (adjacent edges are not crossings).
         assertTrue(validateProject(demo).isEmpty())
     }
+
+    @Test
+    fun addCircleRoomBuildsRingWallsAndValidRoom() {
+        var p = newProject()
+        p = addRoomRect(p, p.activeFloorId, 0.0, 0.0, 3.0, 3.0)
+        p = addCircleRoom(p, p.activeFloorId, Vec2(8.0, 4.0), radiusM = 2.0)
+        assertEquals(2, p.rooms.size)
+        assertEquals("Room 2", p.rooms.last().name)
+        assertEquals(4 + 16, p.walls.size)
+        // Inscribed 16-gon area is just under pi*r^2 = 12.57.
+        val area = roomArea(p.rooms.last())
+        assertTrue(area in 12.0..12.57)
+        assertTrue(validateProject(p).isEmpty())
+        assertIllegalArgument {
+            addCircleRoom(p, p.activeFloorId, Vec2(0.0, 0.0), radiusM = 0.0)
+        }
+        assertIllegalArgument {
+            addCircleRoom(p, p.activeFloorId, Vec2(0.0, 0.0), radiusM = 1.0, segments = 4)
+        }
+    }
 }
