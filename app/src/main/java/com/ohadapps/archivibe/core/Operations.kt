@@ -128,13 +128,17 @@ fun addRoomRect(
         Vec2(x + w, y + h),
         Vec2(x, y + h)
     )
-    val newWalls = corners.indices.map { i ->
-        Wall(
+    // Reuse an existing wall when the new room shares that exact edge with a
+    // neighbour, instead of stacking a duplicate wall on the same segment
+    // (which would make openings and selection ambiguous).
+    val newWalls = corners.indices.mapNotNull { i ->
+        val candidate = Wall(
             id = newId("wall"),
             floorId = floorId,
             a = corners[i],
             b = corners[(i + 1) % corners.size]
         )
+        if (p.walls.any { sameSegment(it, candidate) }) null else candidate
     }
 
     val roomName = name?.takeIf { it.isNotBlank() } ?: run {
@@ -155,6 +159,10 @@ fun addWall(p: Project, floorId: String, a: Vec2, b: Vec2): Project {
     requireFinitePoint(b, "Wall end")
     require(a.distanceTo(b) > EPS) { "Wall must have positive length, start and end are both $a" }
     val wall = Wall(id = newId("wall"), floorId = floorId, a = a, b = b)
+    val duplicate = p.walls.firstOrNull { sameSegment(it, wall) }
+    require(duplicate == null) {
+        "A wall already exists on this exact segment: ${duplicate?.id}"
+    }
     return p.copy(walls = p.walls + wall).touched()
 }
 
@@ -238,6 +246,21 @@ fun moveWall(p: Project, wallId: String, dx: Double, dy: Double): Project {
             other.floorId == wall.floorId ->
                 other.copy(a = movedPoint(other.a), b = movedPoint(other.b))
             else -> other
+        }
+    }
+    // Refuse a move that would collapse a neighbouring wall to zero length
+    // or leave an opening hanging past the end of its (now shorter) wall.
+    for (moved in walls) {
+        if (moved.floorId != wall.floorId) continue
+        require(wallLength(moved) > EPS) {
+            "Moving wall $wallId by ($dx, $dy) would collapse wall ${moved.id} to zero length"
+        }
+        for (opening in p.openings) {
+            if (opening.wallId != moved.id) continue
+            require(opening.offsetM + opening.widthM <= wallLength(moved) + EPS) {
+                "Moving wall $wallId by ($dx, $dy) would leave opening ${opening.id} " +
+                    "past the end of wall ${moved.id} (now ${wallLength(moved)} m long)"
+            }
         }
     }
     val rooms = p.rooms.map { room ->
@@ -510,6 +533,15 @@ fun validateProject(p: Project): List<String> {
         }
     }
 
+    for (i in p.walls.indices) {
+        for (j in i + 1 until p.walls.size) {
+            if (sameSegment(p.walls[i], p.walls[j])) {
+                problems += "Walls ${p.walls[i].id} and ${p.walls[j].id} " +
+                    "occupy the same segment on floor ${p.walls[i].floorId}"
+            }
+        }
+    }
+
     val wallsById = p.walls.associateBy { it.id }
     for (wall in p.walls) {
         if (wall.floorId !in floorIds) {
@@ -588,6 +620,9 @@ fun validateProject(p: Project): List<String> {
             }
             if (hasDuplicatePoint) {
                 problems += "Room ${room.id} polygon has duplicate consecutive points"
+            }
+            if (polygonSelfIntersects(room.polygon)) {
+                problems += "Room ${room.id} polygon intersects itself"
             }
         }
     }
