@@ -199,7 +199,7 @@ class AiModuleTest {
         assertTrue(prompt.contains("create_room"))
         assertTrue(prompt.contains("JSON ONLY"))
         assertTrue(prompt.contains("Room 2"))
-        assertTrue(prompt.contains("Wall #0"))
-        assertTrue(prompt.contains("length"))
+        assertTrue(prompt.contains("north: wall id="))
+        assertTrue(prompt.contains("len="))
     }
 }
