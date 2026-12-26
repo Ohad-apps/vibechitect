@@ -37,21 +37,46 @@ jobs:
             adb shell settings put system accelerometer_rotation 0
             adb shell settings put system user_rotation 1
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            shot() {
-              adb shell am force-stop com.ohadapps.vibechitect
-              adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity $2
-              sleep 8
-              adb shell screencap -p /sdcard/$1.png
-              adb pull /sdcard/$1.png $1.png
-            }
-            shot vibechitect_sketch "--ez demo true"
-            shot vibechitect_dark "--ez demo true --ez dark true"
-            shot vibechitect_empty "--es screen empty"
-            shot vibechitect_models "--ez demo true --es screen models"
-            shot vibechitect_settings "--ez demo true --es screen settings"
-            shot vibechitect_export "--ez demo true --es screen export"
-            shot vibechitect_render "--ez demo true --es screen render"
-            shot vibechitect_ai "--ez demo true --es screen ai"
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_sketch.png
+            adb pull /sdcard/vibechitect_sketch.png vibechitect_sketch.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --ez dark true
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_dark.png
+            adb pull /sdcard/vibechitect_dark.png vibechitect_dark.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --es screen empty
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_empty.png
+            adb pull /sdcard/vibechitect_empty.png vibechitect_empty.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen models
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_models.png
+            adb pull /sdcard/vibechitect_models.png vibechitect_models.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen settings
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_settings.png
+            adb pull /sdcard/vibechitect_settings.png vibechitect_settings.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen export
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_export.png
+            adb pull /sdcard/vibechitect_export.png vibechitect_export.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen render
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_render.png
+            adb pull /sdcard/vibechitect_render.png vibechitect_render.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen ai
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_ai.png
+            adb pull /sdcard/vibechitect_ai.png vibechitect_ai.png
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
