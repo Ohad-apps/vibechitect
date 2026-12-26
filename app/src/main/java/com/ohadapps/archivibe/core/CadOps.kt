@@ -173,7 +173,7 @@ fun mergeRooms(p: Project, roomIds: Collection<String>): Project {
     }
     val floorId = rooms.first().floorId
     fun onBoundary(w: Wall): Boolean =
-        (0..10).any { k ->
+        (0..10).all { k ->
             val t = k / 10.0
             val pt = Vec2(w.a.x + (w.b.x - w.a.x) * t, w.a.y + (w.b.y - w.a.y) * t)
             union.indices.any { i ->
