@@ -18,7 +18,7 @@ jobs:
       - name: Assemble debug APK
         env:
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 0.1.${{ github.run_number }}
+          VERSION_NAME: 0.2.${{ github.run_number }}
         run: gradle :app:assembleDebug --stacktrace
       - name: Enable KVM
         run: |
@@ -37,75 +37,33 @@ jobs:
             adb shell settings put system accelerometer_rotation 0
             adb shell settings put system user_rotation 1
             adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true
-            sleep 10
-            adb shell screencap -p /sdcard/vibechitect_light.png
-            adb pull /sdcard/vibechitect_light.png vibechitect_light.png
-            adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --ez dark true
-            sleep 8
-            adb shell screencap -p /sdcard/vibechitect_dark.png
-            adb pull /sdcard/vibechitect_dark.png vibechitect_dark.png
-            adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es view 3d
-            sleep 8
-            adb shell screencap -p /sdcard/vibechitect_3d.png
-            adb pull /sdcard/vibechitect_3d.png vibechitect_3d.png
-            adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es view front
-            sleep 8
-            adb shell screencap -p /sdcard/vibechitect_front.png
-            adb pull /sdcard/vibechitect_front.png vibechitect_front.png
-            adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen vibe
-            sleep 8
-            adb shell screencap -p /sdcard/vibechitect_vibe.png
-            adb pull /sdcard/vibechitect_vibe.png vibechitect_vibe.png
-            adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen models
-            sleep 8
-            adb shell screencap -p /sdcard/vibechitect_models.png
-            adb pull /sdcard/vibechitect_models.png vibechitect_models.png
-            adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen snap
-            sleep 8
-            adb shell screencap -p /sdcard/vibechitect_snap.png
-            adb pull /sdcard/vibechitect_snap.png vibechitect_snap.png
-            adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen pill
-            sleep 8
-            adb shell screencap -p /sdcard/vibechitect_pill.png
-            adb pull /sdcard/vibechitect_pill.png vibechitect_pill.png
-            adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen radial
-            sleep 8
-            adb shell screencap -p /sdcard/vibechitect_radial.png
-            adb pull /sdcard/vibechitect_radial.png vibechitect_radial.png
-            adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen sheet
-            sleep 8
-            adb shell screencap -p /sdcard/vibechitect_sheet.png
-            adb pull /sdcard/vibechitect_sheet.png vibechitect_sheet.png
-            adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen quantities
-            sleep 8
-            adb shell screencap -p /sdcard/vibechitect_quantities.png
-            adb pull /sdcard/vibechitect_quantities.png vibechitect_quantities.png
+            shot() {
+              adb shell am force-stop com.ohadapps.vibechitect
+              adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity $2
+              sleep 8
+              adb shell screencap -p /sdcard/$1.png
+              adb pull /sdcard/$1.png $1.png
+            }
+            shot vibechitect_sketch "--ez demo true"
+            shot vibechitect_dark "--ez demo true --ez dark true"
+            shot vibechitect_empty "--es screen empty"
+            shot vibechitect_models "--ez demo true --es screen models"
+            shot vibechitect_settings "--ez demo true --es screen settings"
+            shot vibechitect_export "--ez demo true --es screen export"
+            shot vibechitect_render "--ez demo true --es screen render"
+            shot vibechitect_ai "--ez demo true --es screen ai"
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vibechitect-emulator-evidence
           path: |
-            vibechitect_light.png
+            vibechitect_sketch.png
             vibechitect_dark.png
-            vibechitect_3d.png
-            vibechitect_front.png
+            vibechitect_empty.png
             vibechitect_models.png
-            vibechitect_vibe.png
-            vibechitect_snap.png
-            vibechitect_pill.png
-            vibechitect_radial.png
-            vibechitect_sheet.png
-            vibechitect_quantities.png
+            vibechitect_settings.png
+            vibechitect_export.png
+            vibechitect_render.png
+            vibechitect_ai.png
           if-no-files-found: ignore

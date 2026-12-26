@@ -22,7 +22,7 @@ jobs:
       - name: Assemble debug APK
         env:
           VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 0.1.${{ github.run_number }}
+          VERSION_NAME: 0.2.${{ github.run_number }}
         run: gradle :app:assembleDebug --stacktrace
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -35,6 +35,6 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk vibechitect.apk
           gh release create "apk-${{ github.run_number }}" vibechitect.apk \
-            --title "Vibechitect 0.1.${{ github.run_number }} (apk-${{ github.run_number }})" \
-            --notes "Vibechitect — pen-first parametric architectural drafting for Android tablets. Kotlin + Jetpack Compose, BYOK NVIDIA." \
+            --title "Vibechitect 0.2.${{ github.run_number }} (apk-${{ github.run_number }})" \
+            --notes "Vibechitect — one-tool sketching for Android tablets: sketch freehand on a grid, watch the clean plan + 3D build live beside it. Local engine, no key needed; NVIDIA Nemotron Super VL improves interpretation, FLUX renders an AI illustration. Export PDF/PNG/SVG/DXF/IFC/glTF." \
             || gh release upload "apk-${{ github.run_number }}" vibechitect.apk --clobber

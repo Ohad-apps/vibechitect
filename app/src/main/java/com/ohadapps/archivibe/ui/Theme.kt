@@ -30,14 +30,8 @@ fun palette(dark: Boolean): Palette = if (!dark) Palette(
     window = Color(0xFF67E8F9), danger = Color(0xFFF87171)
 )
 
-enum class Tool(val label: String, val glyph: String) {
-    SELECT("Select", "➤"), ROOM("Room", "▭"), WALL("Wall", "╱"), CIRCLE("Circle", "○"),
-    DOOR("Door", "⌐"), WINDOW("Window", "▦"), STAIR("Stairs", "≡"),
-    SIZE("SIZE", "↔"), BEVEL("BEVEL", "⌒"), ERASE("Erase", "⌫"),
-    VIBE("Vibe", "✦"), MEASURE("Measure", "📏"),
-    DIMENSION("Dim", "↦"), COMPONENT("Block", "▦")
-}
-
 enum class ViewMode(val label: String) {
     TOP("Top (2D)"), FRONT("Front (2D)"), SIDE("Side (2D)"), SECTION("Section"), THREE_D("3D View")
 }
+
+fun fmt(v: Double): String = String.format(java.util.Locale.US, "%.2f", v)
