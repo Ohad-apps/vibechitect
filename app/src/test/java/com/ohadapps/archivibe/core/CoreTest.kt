@@ -416,4 +416,72 @@ class CoreTest {
         val p = addWall(base, base.activeFloorId, Vec2(0.0, 0.0), Vec2(3.0, 4.0))
         assertEquals(5.0, wallLength(p.walls.single()), 1e-9)
     }
+
+    @Test
+    fun addRoomRectReusesSharedWallInsteadOfDuplicating() {
+        var p = newProject()
+        p = addRoomRect(p, p.activeFloorId, 0.0, 0.0, 3.0, 3.0)
+        assertEquals(4, p.walls.size)
+        // Second room directly to the right shares the x=3 edge exactly.
+        p = addRoomRect(p, p.activeFloorId, 3.0, 0.0, 4.0, 3.0)
+        assertEquals(2, p.rooms.size)
+        assertEquals(7, p.walls.size)
+        assertTrue(validateProject(p).isEmpty())
+    }
+
+    @Test
+    fun addWallRejectsExactDuplicateEitherDirection() {
+        var p = newProject()
+        p = addWall(p, p.activeFloorId, Vec2(0.0, 0.0), Vec2(3.0, 0.0))
+        assertIllegalArgument {
+            addWall(p, p.activeFloorId, Vec2(0.0, 0.0), Vec2(3.0, 0.0))
+        }
+        assertIllegalArgument {
+            addWall(p, p.activeFloorId, Vec2(3.0, 0.0), Vec2(0.0, 0.0))
+        }
+    }
+
+    @Test
+    fun moveWallRejectsCollapsingNeighbour() {
+        var p = newProject()
+        p = addRoomRect(p, p.activeFloorId, 0.0, 0.0, 3.0, 3.0)
+        val right = p.walls.first { it.a == Vec2(3.0, 0.0) && it.b == Vec2(3.0, 3.0) }
+        // Dragging the right wall onto the left wall collapses top/bottom.
+        assertIllegalArgument { moveWall(p, right.id, -3.0, 0.0) }
+        // A sane move still works.
+        val moved = moveWall(p, right.id, 1.0, 0.0)
+        assertTrue(validateProject(moved).isEmpty())
+    }
+
+    @Test
+    fun moveWallRejectsLeavingOpeningPastWallEnd() {
+        var p = newProject()
+        p = addRoomRect(p, p.activeFloorId, 0.0, 0.0, 3.0, 3.0)
+        val bottom = p.walls.first { it.a == Vec2(0.0, 0.0) && it.b == Vec2(3.0, 0.0) }
+        p = addOpening(p, bottom.id, OpeningType.DOOR, offsetM = 2.0, widthM = 1.0)
+        val right = p.walls.first { it.a == Vec2(3.0, 0.0) && it.b == Vec2(3.0, 3.0) }
+        // Shrinking the room to 2 m wide strands the door past the wall end.
+        assertIllegalArgument { moveWall(p, right.id, -1.0, 0.0) }
+    }
+
+    @Test
+    fun validateProjectCatchesDuplicateWallsAndBowTieRoom() {
+        val demo = demoProject()
+        val duplicated = demo.copy(walls = demo.walls + demo.walls.first().copy(id = "wall-dup"))
+        assertTrue(validateProject(duplicated).any { it.contains("same segment") })
+
+        val bowTie = demo.copy(
+            rooms = listOf(
+                Room(
+                    id = "room-bowtie", floorId = demo.activeFloorId, name = "Bow tie",
+                    polygon = listOf(
+                        Vec2(0.0, 0.0), Vec2(2.0, 2.0), Vec2(2.0, 0.0), Vec2(0.0, 2.0)
+                    )
+                )
+            )
+        )
+        assertTrue(validateProject(bowTie).any { it.contains("intersects itself") })
+        // The untouched demo stays valid (adjacent edges are not crossings).
+        assertTrue(validateProject(demo).isEmpty())
+    }
 }
