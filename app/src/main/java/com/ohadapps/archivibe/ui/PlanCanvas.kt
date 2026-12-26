@@ -23,7 +23,11 @@ import com.ohadapps.vibechitect.core.OpeningType
 import com.ohadapps.vibechitect.core.Project
 import com.ohadapps.vibechitect.core.Vec2
 import com.ohadapps.vibechitect.core.nearestCorner
+import com.ohadapps.vibechitect.core.autoMergeHiddenWallIds
+import com.ohadapps.vibechitect.core.autoMergeOutlines
 import com.ohadapps.vibechitect.core.nearestWall
+import com.ohadapps.vibechitect.core.pointInPolygonInclusive
+import com.ohadapps.vibechitect.core.snapPoint
 import com.ohadapps.vibechitect.core.roomArea
 import com.ohadapps.vibechitect.core.snapValue
 import com.ohadapps.vibechitect.core.wallLength
@@ -63,11 +67,19 @@ fun PlanCanvas(
     onWallLine: (Vec2, Vec2) -> Unit,
     onTapPoint: (Vec2) -> Unit,
     onSizeMove: (String, Double, Double) -> Unit,
+    selectedRoomIds: Set<String> = emptySet(),
+    vibeRegion: List<Vec2> = emptyList(),
+    onVibeRegion: (List<Vec2>) -> Unit = {},
+    onMoveRoom: (String, Double, Double) -> Unit = { _, _, _ -> },
+    onMeasure: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var dragStart by remember { mutableStateOf<Vec2?>(null) }
     var dragNow by remember { mutableStateOf<Vec2?>(null) }
     var sizeWallId by remember { mutableStateOf<String?>(null) }
+    var vibeStroke by remember { mutableStateOf<List<Vec2>>(emptyList()) }
+    var measureStart by remember { mutableStateOf<Vec2?>(null) }
+    var moveRoomId by remember { mutableStateOf<String?>(null) }
     var sizeDelta by remember { mutableStateOf(Vec2(0.0, 0.0)) }
 
     fun snapped(v: Vec2) = Vec2(
@@ -114,6 +126,13 @@ fun PlanCanvas(
                         when {
                             change.pressed && !change.previousPressed -> {
                                 dragStart = world; dragNow = world
+                                if (tool == Tool.VIBE) vibeStroke = listOf(world)
+                                if (tool == Tool.SELECT) {
+                                    moveRoomId = project.rooms.firstOrNull { r ->
+                                        r.floorId == project.activeFloorId &&
+                                            pointInPolygonInclusive(world, r.polygon)
+                                    }?.id
+                                }
                                 if (tool == Tool.SIZE) {
                                     sizeWallId = nearestWall(project, project.activeFloorId, world, 0.6)?.id
                                     sizeDelta = Vec2(0.0, 0.0)
@@ -122,8 +141,9 @@ fun PlanCanvas(
                             }
                             change.pressed && change.previousPressed -> {
                                 dragNow = world
+                                if (tool == Tool.VIBE) vibeStroke = vibeStroke + world
                                 val s = dragStart
-                                if (tool == Tool.SELECT && s != null && !isStylus) {
+                                if (tool == Tool.SELECT && s != null && !isStylus && moveRoomId == null) {
                                     val prevWorld = transform.toWorld(change.previousPosition)
                                     val nowWorld = transform.toWorld(change.position)
                                     transform.origin += Offset(
@@ -143,6 +163,32 @@ fun PlanCanvas(
                                 val s = dragStart; val e = dragNow ?: world
                                 if (s != null) {
                                     when (tool) {
+                                        Tool.VIBE -> {
+                                            if (vibeStroke.size >= 2) onVibeRegion(vibeStroke)
+                                            else onTapPoint(e)
+                                            vibeStroke = emptyList()
+                                        }
+                                        Tool.MEASURE -> {
+                                            val snappedPt = snapPoint(project, project.activeFloorId, e).point
+                                            val m0 = measureStart
+                                            if (m0 == null) {
+                                                measureStart = snappedPt
+                                                onMeasure("Measure: tap the second point")
+                                            } else {
+                                                val d = hypot(snappedPt.x - m0.x, snappedPt.y - m0.y)
+                                                onMeasure("Distance ${fmt(d)} m")
+                                                measureStart = null
+                                            }
+                                        }
+                                        Tool.SELECT -> {
+                                            val rid = moveRoomId
+                                            val ddx = snapValue(e.x - s.x, 0.1, project.snap)
+                                            val ddy = snapValue(e.y - s.y, 0.1, project.snap)
+                                            if (rid != null && (abs(ddx) > 0.15 || abs(ddy) > 0.15)) {
+                                                onMoveRoom(rid, ddx, ddy)
+                                            } else onTapPoint(e)
+                                            moveRoomId = null
+                                        }
                                         Tool.ROOM -> {
                                             val x = min(s.x, e.x); val y = min(s.y, e.y)
                                             val w = abs(e.x - s.x); val h = abs(e.y - s.y)
@@ -201,7 +247,11 @@ fun PlanCanvas(
             gy += 1.0
         }
 
-        val floorWalls = project.walls.filter { it.floorId == project.activeFloorId }
+        val hiddenByAutoMerge = autoMergeHiddenWallIds(project, project.activeFloorId)
+        val floorWalls = project.walls.filter {
+            it.floorId == project.activeFloorId && it.id !in hiddenByAutoMerge &&
+                it.layer !in project.hiddenLayers
+        }
         val ghostWalls = project.walls.filter { it.floorId != project.activeFloorId }
 
         fun drawWall(a: Vec2, b: Vec2, thickness: Double, color: androidx.compose.ui.graphics.Color, alpha: Float = 1f) {
@@ -211,14 +261,18 @@ fun PlanCanvas(
         ghostWalls.forEach { drawWall(it.a, it.b, it.thicknessM, palette.muted, 0.25f) }
 
         // Room fills + labels
-        project.rooms.filter { it.floorId == project.activeFloorId }.forEach { room ->
+        project.rooms.filter { it.floorId == project.activeFloorId && it.layer !in project.hiddenLayers }.forEach { room ->
             if (room.polygon.size >= 3) {
                 val path = Path().apply {
                     val first = t.toScreen(room.polygon.first()); moveTo(first.x, first.y)
                     room.polygon.drop(1).forEach { val o = t.toScreen(it); lineTo(o.x, o.y) }
                     close()
                 }
-                drawPath(path, palette.accentSoft.copy(alpha = 0.35f))
+                drawPath(path, palette.accentSoft.copy(alpha = if (room.id in selectedRoomIds) 0.65f else 0.35f))
+                if (room.id in selectedRoomIds) {
+                    drawPath(path, palette.accent, style = Stroke(width = 3.5f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f))))
+                }
                 val cx = room.polygon.map { it.x }.average(); val cy = room.polygon.map { it.y }.average()
                 val c = t.toScreen(Vec2(cx, cy))
                 val xs = room.polygon.map { it.x }; val ys = room.polygon.map { it.y }
@@ -306,6 +360,37 @@ fun PlanCanvas(
             drawDimension(t, palette, Vec2(xs.max(), ys.min()), Vec2(xs.max(), ys.max()), 0.55, horizontal = false)
         }
 
+        // Auto Merge union outlines
+        if (project.autoMerge) {
+            autoMergeOutlines(project, project.activeFloorId).forEach { outline ->
+                val path = Path().apply {
+                    val first = t.toScreen(outline.first()); moveTo(first.x, first.y)
+                    outline.drop(1).forEach { val o = t.toScreen(it); lineTo(o.x, o.y) }
+                    close()
+                }
+                drawPath(path, palette.accent, style = Stroke(width = 4f))
+            }
+        }
+        // Vibe Sketch freehand region (live stroke + confirmed region)
+        val vibePts = if (vibeStroke.isNotEmpty()) vibeStroke else vibeRegion
+        if (vibePts.size >= 2) {
+            val path = Path().apply {
+                val first = t.toScreen(vibePts.first()); moveTo(first.x, first.y)
+                vibePts.drop(1).forEach { val o = t.toScreen(it); lineTo(o.x, o.y) }
+                close()
+            }
+            drawPath(path, palette.accent.copy(alpha = 0.14f))
+            drawPath(path, palette.accent, style = Stroke(width = 4f, cap = StrokeCap.Round,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 9f))))
+        }
+        measureStart?.let { m0 ->
+            drawCircle(palette.accent, radius = 12f, center = t.toScreen(m0), style = Stroke(3.5f))
+            dragNow?.let { e2 ->
+                drawLine(palette.accent, t.toScreen(m0), t.toScreen(e2), 3f)
+                drawPreviewLabel(t, palette, e2,
+                    "${fmt(hypot(e2.x - m0.x, e2.y - m0.y))} m")
+            }
+        }
         // Drag preview
         val s = dragStart; val e = dragNow
         if (s != null && e != null && (tool == Tool.ROOM || tool == Tool.WALL || tool == Tool.CIRCLE)) {
