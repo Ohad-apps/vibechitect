@@ -164,13 +164,11 @@ fun mergeRooms(p: Project, roomIds: Collection<String>): Project {
     require(rooms.map { it.floorId }.distinct().size == 1) {
         "Rooms on different floors cannot merge"
     }
-    val union = unionPolygons(rooms.map { it.polygon })
-        ?: throw IllegalArgumentException("Rooms do not touch, so they cannot merge")
-    val totalArea = rooms.sumOf { roomArea(it) }
-    val unionArea = roomArea(rooms.first().copy(polygon = union))
-    require(unionArea < totalArea - 1e-6 || roomsTouchAny(rooms)) {
+    require(roomsTouchAny(rooms) || roomsOverlap(rooms)) {
         "Rooms do not touch, so they cannot merge"
     }
+    val union = unionPolygons(rooms.map { it.polygon })
+        ?: throw IllegalArgumentException("Rooms do not touch, so they cannot merge")
     val floorId = rooms.first().floorId
     fun onBoundary(w: Wall): Boolean =
         (0..10).all { k ->
@@ -206,6 +204,19 @@ fun mergeRooms(p: Project, roomIds: Collection<String>): Project {
         openings = p.openings.filter { it.wallId in keptIds },
         rooms = p.rooms.filter { it.id !in roomIds } + merged
     ).touch()
+}
+
+private fun roomsOverlap(rooms: List<Room>): Boolean {
+    for (i in rooms.indices) for (j in i + 1 until rooms.size) {
+        val a = rooms[i].polygon; val b = rooms[j].polygon
+        if (a.any { pointInPolygonInclusive(it, b) } ||
+            b.any { pointInPolygonInclusive(it, a) }) return true
+        for (x in a.indices) for (y in b.indices) {
+            if (segmentsProperlyIntersect(
+                    a[x], a[(x + 1) % a.size], b[y], b[(y + 1) % b.size])) return true
+        }
+    }
+    return false
 }
 
 private fun roomsTouchAny(rooms: List<Room>): Boolean {
