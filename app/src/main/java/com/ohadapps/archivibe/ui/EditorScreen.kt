@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ohadapps.vibechitect.BuildConfig
+import com.ohadapps.vibechitect.ai.ActionLog
+import com.ohadapps.vibechitect.ai.Actor
 import com.ohadapps.vibechitect.ai.AiAction
 import com.ohadapps.vibechitect.ai.NvidiaClient
 import com.ohadapps.vibechitect.ai.applyAiActions
@@ -72,7 +74,25 @@ import com.ohadapps.vibechitect.core.RoofType
 import com.ohadapps.vibechitect.core.Room
 import com.ohadapps.vibechitect.core.Vec2
 import com.ohadapps.vibechitect.core.Wall
+import com.ohadapps.vibechitect.core.AlignMode
 import com.ohadapps.vibechitect.core.addCircleRoom
+import com.ohadapps.vibechitect.core.alignRooms
+import com.ohadapps.vibechitect.core.arrayRoom
+import com.ohadapps.vibechitect.core.distributeRooms
+import com.ohadapps.vibechitect.core.duplicateRoom
+import com.ohadapps.vibechitect.core.extendWall
+import com.ohadapps.vibechitect.core.groupRooms
+import com.ohadapps.vibechitect.core.mergeRooms
+import com.ohadapps.vibechitect.core.mirrorRoom
+import com.ohadapps.vibechitect.core.moveRoom
+import com.ohadapps.vibechitect.core.offsetRoom
+import com.ohadapps.vibechitect.core.pointInPolygonInclusive
+import com.ohadapps.vibechitect.core.setAutoMerge
+import com.ohadapps.vibechitect.core.setLayerHidden
+import com.ohadapps.vibechitect.core.setLayerLocked
+import com.ohadapps.vibechitect.core.splitRoom
+import com.ohadapps.vibechitect.core.splitWall
+import com.ohadapps.vibechitect.core.trimWall
 import com.ohadapps.vibechitect.core.addFloor
 import com.ohadapps.vibechitect.core.addOpening
 import com.ohadapps.vibechitect.core.addRoof
@@ -157,8 +177,18 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
     var showModels by remember { mutableStateOf(startScreen == "models") }
     var modelName by remember { mutableStateOf(settings.model) }
     var pendingExport by remember { mutableStateOf<PendingExport?>(null) }
+    val actionLog = remember { ActionLog() }
+    var selectedRoomIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var vibeRegion by remember {
+        mutableStateOf(
+            if (startScreen == "vibe") listOf(
+                Vec2(2.6, 3.4), Vec2(5.2, 3.6), Vec2(7.4, 4.2),
+                Vec2(7.3, 5.6), Vec2(4.8, 5.8), Vec2(2.7, 5.2))
+            else emptyList())
+    }
+    var vibeBubbleText by remember { mutableStateOf("") }
 
-    fun commit(next: Project, label: String) {
+    fun commit(next: Project, label: String, actor: Actor = Actor.USER) {
         val problems = validateProject(next)
         if (problems.isNotEmpty()) { status = "⚠ " + problems.first(); return }
         undoStack.add(project.toJson())
@@ -166,6 +196,7 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
         redoStack.clear()
         project = next.copy(updatedAt = System.currentTimeMillis())
         status = label
+        actionLog.record(actor, label)
     }
     fun tryCommit(label: String, block: () -> Project) {
         runCatching { commit(block(), label) }
@@ -175,13 +206,13 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
         if (undoStack.isEmpty()) { status = "Nothing to undo"; return }
         redoStack.add(project.toJson())
         project = projectFromJson(undoStack.removeAt(undoStack.lastIndex))
-        status = "Undo"
+        status = "Undo"; actionLog.record(Actor.USER, "Undo")
     }
     fun redo() {
         if (redoStack.isEmpty()) { status = "Nothing to redo"; return }
         undoStack.add(project.toJson())
         project = projectFromJson(redoStack.removeAt(redoStack.lastIndex))
-        status = "Redo"
+        status = "Redo"; actionLog.record(Actor.USER, "Redo")
     }
 
     // Autosave (debounced) + fit on first layout / project switch
@@ -258,9 +289,9 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
         exportLauncher.launch(pending.fileName)
     }
 
-    fun sendCommand(raw: String) {
+    fun sendCommand(raw: String, region: List<Vec2>? = null) {
         val command = raw.trim(); if (command.isEmpty() || aiBusy) return
-        messages.add(ChatMsg(true, command))
+        messages.add(ChatMsg(true, command)); actionLog.record(Actor.USER, "Command: $command")
         val local = localParseCommand(command, project)
         if (local != null) {
             pendingActions = local
@@ -276,8 +307,9 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
         aiBusy = true
         scope.launch {
             val started = System.currentTimeMillis()
-            NvidiaClient.ask(key, settings.model, project, command)
+            NvidiaClient.ask(key, settings.model, project, command, actionLog, region)
                 .onSuccess { reply ->
+                    actionLog.record(Actor.AGENT, "Proposed: " + reply.take(160))
                     parseAiJson(reply)
                         .onSuccess { actions ->
                             pendingActions = actions
@@ -288,6 +320,50 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                 }
                 .onFailure { messages.add(ChatMsg(false, "⚠ ${it.message}")) }
             aiBusy = false
+        }
+    }
+
+    fun handleCad(action: String) {
+        val sel = selectedRoomIds
+        val firstRoom = project.rooms.firstOrNull { it.id in sel }
+            ?: project.rooms.firstOrNull { it.floorId == project.activeFloorId }
+        fun needRoom(): String? = firstRoom?.id.also {
+            if (it == null) status = "⚠ Select a room first (tap it with Select)"
+        }
+        when (action) {
+            "merge" -> {
+                val ids = if (sel.size >= 2) sel else
+                    project.rooms.filter { it.floorId == project.activeFloorId }
+                        .take(2).map { it.id }.toSet()
+                tryCommit("Rooms merged") { mergeRooms(project, ids) }
+                selectedRoomIds = emptySet()
+            }
+            "automerge" -> tryCommit(
+                if (project.autoMerge) "Auto Merge off" else "Auto Merge on — touching rooms united") {
+                setAutoMerge(project, !project.autoMerge) }
+            "duplicate" -> needRoom()?.let { id -> tryCommit("Room duplicated") { duplicateRoom(project, id) } }
+            "mirror" -> needRoom()?.let { id -> tryCommit("Room mirrored") { mirrorRoom(project, id) } }
+            "offset_out" -> needRoom()?.let { id -> tryCommit("Room offset +0.5 m") { offsetRoom(project, id, 0.5) } }
+            "offset_in" -> needRoom()?.let { id -> tryCommit("Room offset -0.5 m") { offsetRoom(project, id, -0.5) } }
+            "split_room" -> needRoom()?.let { id -> tryCommit("Room split") { splitRoom(project, id) } }
+            "array" -> needRoom()?.let { id -> tryCommit("Room array 2x2") { arrayRoom(project, id, 2, 2) } }
+            "align_left" -> tryCommit("Rooms aligned left") { alignRooms(project, sel, AlignMode.LEFT) }
+            "align_top" -> tryCommit("Rooms aligned top") { alignRooms(project, sel, AlignMode.TOP) }
+            "distribute" -> tryCommit("Rooms distributed") { distributeRooms(project, sel) }
+            "group" -> tryCommit("Rooms grouped") { groupRooms(project, sel, "group-1") }
+            "ungroup" -> tryCommit("Rooms ungrouped") { groupRooms(project, sel, null) }
+            "trim" -> selectedWallId?.let { id -> tryCommit("Wall trimmed") { trimWall(project, id) } }
+                ?: run { status = "⚠ Select a wall first" }
+            "extend" -> selectedWallId?.let { id -> tryCommit("Wall extended") { extendWall(project, id) } }
+                ?: run { status = "⚠ Select a wall first" }
+            "split_wall" -> selectedWallId?.let { id -> tryCommit("Wall split") { splitWall(project, id) } }
+                ?: run { status = "⚠ Select a wall first" }
+            "layer_rooms" -> tryCommit("Rooms layer toggled") {
+                setLayerHidden(project, "Rooms", "Rooms" !in project.hiddenLayers) }
+            "layer_walls" -> tryCommit("Walls layer toggled") {
+                setLayerHidden(project, "Walls", "Walls" !in project.hiddenLayers) }
+            "lock_rooms" -> tryCommit("Rooms layer lock toggled") {
+                setLayerLocked(project, "Rooms", "Rooms" !in project.lockedLayers) }
         }
     }
 
@@ -318,12 +394,13 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                 onFit = { if (canvasSize.width > 0) transform.fit(project, canvasSize.width.toFloat(), canvasSize.height.toFloat()) },
                 onAddFloor = { tryCommit("Floor added") { addFloor(project, copyWalls = true) } },
                 onAddRoof = { type -> tryCommit("Roof added") { addRoof(project, project.activeFloorId, type) } },
-                onAddStairs = { tryCommit("Stairs added") { addStair(project, project.activeFloorId, Vec2(0.5, 0.5)) } }
+                onAddStairs = { tryCommit("Stairs added") { addStair(project, project.activeFloorId, Vec2(0.5, 0.5)) } },
+                autoMerge = project.autoMerge, onCad = ::handleCad
             )
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 ToolRail(
                     pal = pal, tool = tool, onTool = { tool = it; view = ViewMode.TOP },
-                    onVibeSketch = { terminalOpen = !terminalOpen }
+                    onVibeSketch = { tool = Tool.VIBE; view = ViewMode.TOP; terminalOpen = true; status = "Vibe Sketch: draw around an area, then command the bubble" }
                 )
                 Box(Modifier.weight(1f).fillMaxHeight()
                     .onSizeChanged { canvasSize = it }) {
@@ -347,13 +424,36 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                                     addWall(project, project.activeFloorId, a, b)
                                 }
                             },
-                            onTapPoint = { pt -> handleTap(project, tool, pt,
+                            onTapPoint = { pt ->
+                                if (tool == Tool.SELECT) {
+                                    val room = project.rooms.firstOrNull { r ->
+                                        r.floorId == project.activeFloorId &&
+                                            pointInPolygonInclusive(pt, r.polygon)
+                                    }
+                                    if (room != null) {
+                                        selectedRoomIds = if (room.id in selectedRoomIds)
+                                            selectedRoomIds - room.id else selectedRoomIds + room.id
+                                        status = "${selectedRoomIds.size} room(s) selected"
+                                    }
+                                }
+                                handleTap(project, tool, pt,
                                 onSelect = { selectedWallId = it; status = if (it != null) "Wall selected" else "Ready" },
                                 onCommit = { next, label -> commit(next, label) },
                                 onError = { status = "⚠ $it" }) },
                             onSizeMove = { wallId, dx, dy ->
                                 tryCommit("SIZE applied") { moveWall(project, wallId, dx, dy) }
-                            }
+                            },
+                            selectedRoomIds = selectedRoomIds,
+                            vibeRegion = vibeRegion,
+                            onVibeRegion = { pts ->
+                                vibeRegion = pts
+                                actionLog.record(Actor.USER, "Vibe Sketch region marked")
+                                status = "Region marked — write a command in the bubble"
+                            },
+                            onMoveRoom = { roomId, dx, dy ->
+                                tryCommit("Room moved") { moveRoom(project, roomId, dx, dy) }
+                            },
+                            onMeasure = { status = it }
                         )
                         ViewMode.THREE_D -> ThreeDCanvas(project, pal)
                         else -> ElevationCanvas(project, pal, view)
@@ -364,6 +464,51 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                         onAddFloor = { tryCommit("Floor added") { addFloor(project, copyWalls = true) } },
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 14.dp)
                     )
+                    if (vibeRegion.size >= 2) {
+                        val cx = vibeRegion.map { it.x }.average()
+                        val cy = vibeRegion.map { it.y }.max()
+                        val anchor = transform.toScreen(Vec2(cx, cy))
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val xDp = with(density) { (anchor.x - 190f).toDp() }
+                        val yDp = with(density) { (anchor.y - 190f).toDp() }
+                        Surface(
+                            color = pal.panel, shape = RoundedCornerShape(16.dp),
+                            shadowElevation = 8.dp,
+                            modifier = Modifier.align(Alignment.TopStart)
+                                .padding(start = maxOf(8.dp, xDp), top = maxOf(8.dp, yDp))
+                                .width(380.dp)
+                                .border(1.5.dp, pal.accent, RoundedCornerShape(16.dp))
+                        ) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text("✦ Vibe Sketch — command for the marked area",
+                                    color = pal.accent, fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = vibeBubbleText,
+                                    onValueChange = { vibeBubbleText = it },
+                                    placeholder = { Text("e.g. add a window on the north wall") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Row {
+                                    Button(onClick = {
+                                        val cmd = vibeBubbleText.trim()
+                                        if (cmd.isNotEmpty()) {
+                                            terminalOpen = true
+                                            sendCommand(cmd, vibeRegion)
+                                            vibeBubbleText = ""
+                                        }
+                                    }) { Text("Send to agent") }
+                                    Spacer(Modifier.width(8.dp))
+                                    OutlinedButton(onClick = { vibeRegion = emptyList() }) {
+                                        Text("Clear mark")
+                                    }
+                                }
+                            }
+                        }
+                    }
                     selectedWallId?.let { id ->
                         project.walls.firstOrNull { it.id == id }?.let { wall ->
                             WallCard(pal, wall,
@@ -396,7 +541,7 @@ fun EditorScreen(startDemo: Boolean, startDark: Boolean?, startView: String?, st
                 Button(onClick = {
                     applyAiActions(project, actions)
                         .onSuccess { next ->
-                            commit(next, "AI change applied")
+                            commit(next, "AI change applied", Actor.AGENT)
                             messages.add(ChatMsg(false, "[Applied ✓]"))
                         }
                         .onFailure {
