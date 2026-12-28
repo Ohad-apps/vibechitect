@@ -1122,10 +1122,12 @@ private fun SketchCanvas(
                     // Openings only on the facade facing the editor, so
                     // far-side windows do not ghost through the house.
                     val facade = if (front) {
-                        min(wall.a.y, wall.b.y) <=
+                        abs(wall.b.y - wall.a.y) < 0.01 &&
+                            min(wall.a.y, wall.b.y) <=
                             (project.walls.minOfOrNull { min(it.a.y, it.b.y) } ?: 0.0) + 0.01
                     } else {
-                        min(wall.a.x, wall.b.x) <=
+                        abs(wall.b.x - wall.a.x) < 0.01 &&
+                            min(wall.a.x, wall.b.x) <=
                             (project.walls.minOfOrNull { min(it.a.x, it.b.x) } ?: 0.0) + 0.01
                     }
                     if (widthM > 0.4 && facade) {
