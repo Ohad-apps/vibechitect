@@ -1119,7 +1119,16 @@ private fun SketchCanvas(
                     )
                     drawRect(pal.wallFill.copy(alpha = 0.62f), topLeft = topLeft, size = rectSize)
                     drawRect(pal.wall, topLeft = topLeft, size = rectSize, style = Stroke(2f))
-                    if (widthM > 0.4) {
+                    // Openings only on the facade facing the editor, so
+                    // far-side windows do not ghost through the house.
+                    val facade = if (front) {
+                        min(wall.a.y, wall.b.y) <=
+                            (project.walls.minOfOrNull { min(it.a.y, it.b.y) } ?: 0.0) + 0.01
+                    } else {
+                        min(wall.a.x, wall.b.x) <=
+                            (project.walls.minOfOrNull { min(it.a.x, it.b.x) } ?: 0.0) + 0.01
+                    }
+                    if (widthM > 0.4 && facade) {
                         project.openings.filter { it.wallId == wall.id }.forEach { o ->
                             val len = hypot(wall.b.x - wall.a.x, wall.b.y - wall.a.y)
                             if (len == 0.0) return@forEach

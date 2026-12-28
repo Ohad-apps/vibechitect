@@ -553,7 +553,7 @@ fun ThreeDCanvas(
                         listOf(
                             corner(-w, -d), corner(w, -d), corner(w, d), corner(-w, d)
                         ),
-                        baseZ + 0.02, type.heightM, Color(type.colorArgb), bias = -0.4
+                        baseZ + 0.02, type.heightM, Color(type.colorArgb), bias = 0.4
                     )
                 }
 
