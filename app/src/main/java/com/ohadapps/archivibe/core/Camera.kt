@@ -40,11 +40,11 @@ enum class CameraPreset(
     val perspective: Double = 0.0
 ) {
     TOP("Top", yawDeg = 0.0, pitchDeg = 88.5, zoom = 1.45),
-    FRONT("Front", yawDeg = 0.0, pitchDeg = 10.0, zoom = 1.4, perspective = 0.10),
-    SIDE("Side", yawDeg = -90.0, pitchDeg = 10.0, zoom = 1.4, perspective = 0.10),
+    FRONT("Front", yawDeg = 0.0, pitchDeg = 10.0, zoom = 1.25, perspective = 0.10),
+    SIDE("Side", yawDeg = -90.0, pitchDeg = 10.0, zoom = 1.25, perspective = 0.10),
     ISOMETRIC("Isometric", yawDeg = -45.0, pitchDeg = 35.3, zoom = 1.0, perspective = 0.16),
-    CORNER("Corner", yawDeg = -28.0, pitchDeg = 18.0, zoom = 1.45, perspective = 0.42),
-    EYE_LEVEL("Eye-level", yawDeg = -15.0, pitchDeg = 4.0, zoom = 1.5, perspective = 0.55);
+    CORNER("Corner", yawDeg = -28.0, pitchDeg = 18.0, zoom = 1.25, perspective = 0.42),
+    EYE_LEVEL("Eye-level", yawDeg = -15.0, pitchDeg = 4.0, zoom = 1.2, perspective = 0.55);
 
     fun state(): CameraState = CameraState(
         yawRad = Math.toRadians(yawDeg),

@@ -704,9 +704,9 @@ fun SketchScreen(startDemo: Boolean, startDark: Boolean?, startScreen: String? =
                 Text("Live build", color = pal.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "${summary.roomCount} room(s) · ${fmt(summary.totalAreaM2)} m² · " +
-                        "${summary.wallCount} walls · ${project.floors.size} floor(s)",
-                    color = pal.muted, fontSize = 12.5.sp
+                    "${summary.roomCount} rooms · ${fmt(summary.totalAreaM2)} m² · " +
+                        "${project.floors.size} floors",
+                    color = pal.muted, fontSize = 12.5.sp, maxLines = 1
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -1103,7 +1103,12 @@ private fun SketchCanvas(
                     pal.accent.copy(alpha = 0.55f),
                     Offset(0f, bandBottom), Offset(size.width, bandBottom), 2f
                 )
-                project.walls.filter { it.floorId == floor.id }.forEach { wall ->
+                // Far walls first, facade last, so openings stay visible.
+                project.walls.filter { it.floorId == floor.id }
+                    .sortedByDescending { wall ->
+                        if (front) min(wall.a.y, wall.b.y) else min(wall.a.x, wall.b.x)
+                    }
+                    .forEach { wall ->
                     val h1 = horiz(wall.a); val h2 = horiz(wall.b)
                     val left = min(h1, h2)
                     val widthM = max(0.15, abs(h2 - h1))
@@ -1112,7 +1117,7 @@ private fun SketchCanvas(
                         (widthM * scalePx).toFloat(),
                         (wall.heightM * scalePx).toFloat()
                     )
-                    drawRect(pal.wallFill, topLeft = topLeft, size = rectSize)
+                    drawRect(pal.wallFill.copy(alpha = 0.62f), topLeft = topLeft, size = rectSize)
                     drawRect(pal.wall, topLeft = topLeft, size = rectSize, style = Stroke(2f))
                     if (widthM > 0.4) {
                         project.openings.filter { it.wallId == wall.id }.forEach { o ->

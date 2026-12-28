@@ -254,7 +254,7 @@ fun ThreeDCanvas(
             val cy = (minY + maxY) / 2
             val totalHeight = project.floors.maxOfOrNull { it.elevationM + it.heightM } ?: 2.8
             val span = max(maxX - minX, maxY - minY).coerceAtLeast(4.0)
-            val fitSpan = max(span, totalHeight * 1.35)
+            val fitSpan = max(span, totalHeight * 1.75)
             val scale = (min(size.width, size.height) / (fitSpan * 1.85) * camera.zoom).toFloat()
             val centerY = size.height * (0.64f - 0.16f * sin(camera.pitchRad).toFloat())
             val center = Offset(size.width * 0.5f, centerY)
@@ -299,7 +299,7 @@ fun ThreeDCanvas(
             }
             fun addBox(
                 corners: List<Vec2>, baseZ: Double, height: Double, base: Color,
-                top: Boolean = true
+                top: Boolean = true, bias: Double = 0.0
             ) {
                 // corners in order around the footprint
                 for (i in corners.indices) {
@@ -309,11 +309,11 @@ fun ThreeDCanvas(
                         listOf(
                             Vec3(a.x, a.y, baseZ), Vec3(b.x, b.y, baseZ),
                             Vec3(b.x, b.y, baseZ + height), Vec3(a.x, a.y, baseZ + height)
-                        ), base
+                        ), base, bias = bias
                     )
                 }
                 if (top) {
-                    addFace(corners.map { Vec3(it.x, it.y, baseZ + height) }, base)
+                    addFace(corners.map { Vec3(it.x, it.y, baseZ + height) }, base, bias = bias)
                 }
             }
 
@@ -367,7 +367,7 @@ fun ThreeDCanvas(
                 val rooms = project.rooms.filter { it.floorId == floor.id && it.polygon.size >= 3 }
                 if (rooms.isNotEmpty()) {
                     rooms.forEach { room ->
-                        addBox(room.polygon, baseZ - 0.16, 0.18, slabBase)
+                        addBox(room.polygon, baseZ - 0.16, 0.18, slabBase, bias = 1.5)
                     }
                 } else if (walls.any { it.floorId == floor.id }) {
                     addBox(
@@ -375,7 +375,7 @@ fun ThreeDCanvas(
                             Vec2(minX, minY), Vec2(maxX, minY),
                             Vec2(maxX, maxY), Vec2(minX, maxY)
                         ),
-                        baseZ - 0.16, 0.18, slabBase
+                        baseZ - 0.16, 0.18, slabBase, bias = 1.5
                     )
                 }
 
@@ -553,7 +553,7 @@ fun ThreeDCanvas(
                         listOf(
                             corner(-w, -d), corner(w, -d), corner(w, d), corner(-w, d)
                         ),
-                        baseZ + 0.02, type.heightM, Color(type.colorArgb)
+                        baseZ + 0.02, type.heightM, Color(type.colorArgb), bias = -0.4
                     )
                 }
 
@@ -571,7 +571,7 @@ fun ThreeDCanvas(
                                 Vec2(rMinX, rMinY), Vec2(rMaxX, rMinY),
                                 Vec2(rMaxX, rMaxY), Vec2(rMinX, rMaxY)
                             ),
-                            topZ, 0.22, roofBase
+                            topZ, 0.22, roofBase, bias = -2.0
                         )
                         shadowFaces += groundShadow(
                             listOf(
@@ -589,39 +589,39 @@ fun ThreeDCanvas(
                             listOf(
                                 Vec3(rMinX, rMinY, topZ), Vec3(rMaxX, rMinY, topZ),
                                 Vec3(rMaxX, midY, ridgeZ), Vec3(rMinX, midY, ridgeZ)
-                            ), roofBase
+                            ), roofBase, bias = -2.0
                         )
                         addFace(
                             listOf(
                                 Vec3(rMaxX, rMaxY, topZ), Vec3(rMinX, rMaxY, topZ),
                                 Vec3(rMinX, midY, ridgeZ), Vec3(rMaxX, midY, ridgeZ)
-                            ), roofBase
+                            ), roofBase, bias = -2.0
                         )
                         // Gable ends.
                         addFace(
                             listOf(
                                 Vec3(rMinX, rMinY, topZ), Vec3(rMinX, midY, ridgeZ),
                                 Vec3(rMinX, rMaxY, topZ)
-                            ), wallBase
+                            ), wallBase, bias = -1.9
                         )
                         addFace(
                             listOf(
                                 Vec3(rMaxX, rMaxY, topZ), Vec3(rMaxX, midY, ridgeZ),
                                 Vec3(rMaxX, rMinY, topZ)
-                            ), wallBase
+                            ), wallBase, bias = -1.9
                         )
                         // Fascia boards under the eaves.
                         addFace(
                             listOf(
                                 Vec3(rMinX, rMinY, topZ - fascia), Vec3(rMaxX, rMinY, topZ - fascia),
                                 Vec3(rMaxX, rMinY, topZ), Vec3(rMinX, rMinY, topZ)
-                            ), shade(roofBase, 0.75)
+                            ), shade(roofBase, 0.75), bias = -2.1
                         )
                         addFace(
                             listOf(
                                 Vec3(rMaxX, rMaxY, topZ - fascia), Vec3(rMinX, rMaxY, topZ - fascia),
                                 Vec3(rMinX, rMaxY, topZ), Vec3(rMaxX, rMaxY, topZ)
-                            ), shade(roofBase, 0.75)
+                            ), shade(roofBase, 0.75), bias = -2.1
                         )
                         shadowFaces += groundShadow(
                             listOf(
@@ -641,7 +641,7 @@ fun ThreeDCanvas(
 
             // Cast shadows on the ground, under the building.
             shadowFaces.forEach { shadow ->
-                drawPath(pathOf(shadow), Color.Black.copy(alpha = if (palette.dark) 0.30f else 0.16f))
+                drawPath(pathOf(shadow), Color.Black.copy(alpha = if (palette.dark) 0.34f else 0.22f))
             }
 
             // Painter: farthest faces first.
@@ -660,9 +660,9 @@ fun ThreeDCanvas(
 
             // A few simple trees so the house sits in a place, not a void.
             val treeSpots = listOf(
-                Vec3(minX - 2.6, minY - 1.8, 0.0),
-                Vec3(maxX + 2.8, minY - 1.2, 0.0),
-                Vec3(maxX + 2.4, maxY + 2.2, 0.0)
+                Vec3(minX - 3.2, minY - 2.4, 0.0),
+                Vec3(maxX + 3.4, minY - 2.0, 0.0),
+                Vec3(maxX + 3.0, maxY + 2.6, 0.0)
             )
             treeSpots.sortedByDescending { depthOf(it) }.forEach { spot ->
                 val base = project3(spot)
