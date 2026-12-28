@@ -1,10 +1,5 @@
 package com.ohadapps.vibechitect
 
-import com.ohadapps.vibechitect.ai.RenderLight
-import com.ohadapps.vibechitect.ai.RenderStyle
-import com.ohadapps.vibechitect.ai.RenderView
-import com.ohadapps.vibechitect.ai.buildRenderPrompt
-import com.ohadapps.vibechitect.ai.parseRenderResponse
 import com.ohadapps.vibechitect.core.OpeningType
 import com.ohadapps.vibechitect.core.SketchStroke
 import com.ohadapps.vibechitect.core.Vec2
@@ -22,7 +17,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sin
 
-/** Local sketch engine + render prompt: no key, no network, instant model. */
+/** Local sketch engine: no key, no network, instant model. */
 class SketchEngineTest {
 
     /** A hand-drawn line from a to b with wobble, like a real pen stroke. */
@@ -141,43 +136,6 @@ class SketchEngineTest {
                 assertTrue("x ${p.x} off grid", abs(p.x * 2 - Math.round(p.x * 2)) < 1e-6)
                 assertTrue("y ${p.y} off grid", abs(p.y * 2 - Math.round(p.y * 2)) < 1e-6)
             }
-        }
-    }
-
-    @Test
-    fun renderPromptCarriesDimensionsMaterialsAndStyle() {
-        val project = interpretSketch(newProject(), demoStrokes()).project
-        val prompt = buildRenderPrompt(
-            project, RenderStyle.MEDITERRANEAN, RenderView.AERIAL, RenderLight.DUSK
-        )
-        assertTrue(prompt.contains("footprint"))
-        assertTrue(prompt.contains("8.5 by 4.0 metres"))
-        assertTrue(prompt.contains("Room 1"))
-        assertTrue(prompt.contains("limestone"))
-        assertTrue(prompt.contains("aerial"))
-        assertTrue(prompt.contains("blue-hour"))
-        assertTrue(prompt.contains("No text, no watermark"))
-        assertTrue(prompt.contains("1 doors"))
-    }
-
-    @Test
-    fun renderResponseParsing() {
-        assertEquals(
-            "abc123",
-            parseRenderResponse("""{"artifacts":[{"base64":"abc123","finishReason":"SUCCESS","seed":42}]}""")
-        )
-        assertEquals("xyz", parseRenderResponse("""{"image":"xyz"}"""))
-        try {
-            parseRenderResponse("""{"artifacts":[{"base64":"","finishReason":"CONTENT_FILTERED"}]}""")
-            fail("filtered render must fail visibly")
-        } catch (e: IllegalStateException) {
-            assertTrue(e.message!!.contains("CONTENT_FILTERED"))
-        }
-        try {
-            parseRenderResponse("""{"detail":"model not found"}""")
-            fail("empty render must fail visibly")
-        } catch (e: IllegalStateException) {
-            assertTrue(e.message!!.contains("model not found"))
         }
     }
 }

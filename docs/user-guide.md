@@ -1,11 +1,10 @@
-# Vibechitect user guide — camera, eraser, Render
+# Vibechitect user guide — editor views, floors, 3D, eraser
 
-This page covers the newest additions. The full illustrated guide is
-[vibechitect-user-guide.pdf](vibechitect-user-guide.pdf): sketching,
-the live panel, Improve, Render, models and life checks, export and
-troubleshooting, with real screenshots. Everything below keeps the
-one-tool idea: one sketch canvas in the centre, the Live build panel
-(clean plan + 3D) beside it, Render and full export underneath.
+Everything keeps the one-tool idea: one sketch canvas in the centre,
+the Live build panel (clean plan + 3D) beside it, full export
+underneath. The app is fully local: no account, no key, no internet
+permission. (The illustrated PDF guide predates the removal of the
+external AI connection.)
 
 ## 3D camera presets
 
@@ -50,62 +49,42 @@ The eraser removes **only the ink it passes over**:
 The finest thickness, 0.5 m, is one grid cell — still wide enough
 that a cut is never silently healed back into a closed wall.
 
-## Render: live image models only (HTTP 410 fix)
+## Camera directions in the editor: Plan, Front, Side
 
-Render paints an AI illustration from a detailed prompt built from
-your parametric model. It is labelled in the app as an illustration,
-not a physically accurate render.
+Chips above the sketch canvas switch what the canvas means:
 
-- Offered models, verified live on NVIDIA: **FLUX.2-klein-4b**
-  (default, fast) and **FLUX.3-image-klein** (quality).
-- **FLUX.1-dev and FLUX.1-schnell reached end of life on 2026-12-06**
-  and answer HTTP 410 Gone; they are no longer offered. If a chosen
-  model is retired later (410/404), Render switches to the other live
-  model, shows a notice in the dialog and updates the model choice —
-  never a silent fallback.
-- The prompt is trimmed to each model's limit (FLUX.2-klein-4b caps
-  prompts at 800 characters), and no `seed` is sent (the klein
-  endpoints reject it).
-- Known NVIDIA-side issue: since 2026-12-19 the safety filter on
-  both klein models has been false-flagging harmless prompts,
-  returning HTTP 200 with `CONTENT_FILTERED` and a black placeholder
-  image. The app detects this, tries the other model visibly, and if
-  both are blocked explains the situation and leaves the ready-made
-  prompt to copy into any image model. A black placeholder is never
-  shown as your render.
-- Availability can be re-checked anytime: run the **Render model
-  probe** GitHub Actions workflow (it prints only model, HTTP status
-  and finish reason; the key is never printed).
+- **Plan** — top view. Draw walls along the **length** and **width**
+  of the house. Close a loop for a room, tick across a wall for a door.
+- **Front** — elevation. Horizontal is the length of the house,
+  vertical is **height**. Draw a facade and it becomes a wall on the
+  south face. The height band you draw in decides the **floor**:
+  draw in the next band up and you are building the next storey (a new
+  floor is added automatically). The top edge you draw sets that
+  storey's height.
+- **Side** — same, along the width, on the west face.
 
-## Improve: structured spatial description (no image needed)
+Floor chips beside them switch storeys; **+ Floor** adds an empty
+storey and **Copy up** duplicates the current floor as the next one.
+In Plan, the floor below ghosts faintly under your ink so storeys
+align. Erase works in Plan view.
 
-Improve used to send the sketch image, which broke whenever the
-selected model could not read images. Now it sends text by default: a
-structured JSON description of the sketch and the local model —
+## Starter houses
 
-- the **XY coordinate graph**: origin `[0, 0]`, +x east, +y north,
-  +z up, compass mapping, 0.5 m grid;
-- every **room** (name, polygon, centroid, size, area, boundary walls
-  grouped by compass side), every **wall** (from/to/midpoint XY,
-  length, direction it runs, thickness, type) and every **opening**
-  (centre XY, offset, width, height, sill), overall dimensions, and
-  the raw sketch strokes;
-- the **current 3D camera**: preset or free orbit, eye position XY and
-  height, looking direction and compass bearing, elevation angle,
-  zoom, orthographic projection, screen-right/left as XY vectors,
-  visible facades, walls on the camera side, and rooms ordered
-  left-to-right and near-to-far on screen — so "the wall on the left"
-  or "towards me" resolves correctly from any angle.
+**⌂ House** loads a designed house from zero, generated on the
+tablet: **Studio** (7 × 5 m), **Family house** (10 × 7 m, living /
+kitchen / bedroom) or **Two floors** (full upper floor with stairs).
+Named rooms, doors, windows, furniture and a pitched roof included —
+then keep editing with the same tool.
 
-Any chat model picked in Settings can Improve; the sketch image is
-attached only for verified vision models (Nemotron 3.5 Super VL), and
-if that model rejects the image, Improve retries with the text
-description only and shows a notice in the preview. Nothing applies
-without your approval.
+## Local 3D engine
+
+The 3D panel is rendered on-device with sun lighting by face normal,
+cast ground shadows, real opening cut-outs (glass with frames and
+mullions, door panels), floor slabs with thickness, solid stairs,
+furniture blocks, roof fascia and ridge, backface culling, and gentle
+perspective in the Corner and Eye-level presets.
 
 ## Still there
 
-Improve with Nemotron 3.5 Super VL (preview + approve), model picker
-with life checks in Settings, and full export: PDF sheet (1:50/1:100,
-title block, quantities), PNG, SVG, DXF, IFC4, glTF and the
-`.vibechitect` project file.
+Full export: PDF sheet (1:50/1:100, title block, quantities), PNG,
+SVG, DXF, IFC4, glTF and the `.vibechitect` project file.

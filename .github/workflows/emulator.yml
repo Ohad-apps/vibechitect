@@ -53,11 +53,6 @@ jobs:
             adb shell screencap -p /sdcard/vibechitect_empty.png
             adb pull /sdcard/vibechitect_empty.png vibechitect_empty.png
             adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen models
-            sleep 8
-            adb shell screencap -p /sdcard/vibechitect_models.png
-            adb pull /sdcard/vibechitect_models.png vibechitect_models.png
-            adb shell am force-stop com.ohadapps.vibechitect
             adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen settings
             sleep 8
             adb shell screencap -p /sdcard/vibechitect_settings.png
@@ -68,15 +63,20 @@ jobs:
             adb shell screencap -p /sdcard/vibechitect_export.png
             adb pull /sdcard/vibechitect_export.png vibechitect_export.png
             adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen render
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen front
             sleep 8
-            adb shell screencap -p /sdcard/vibechitect_render.png
-            adb pull /sdcard/vibechitect_render.png vibechitect_render.png
+            adb shell screencap -p /sdcard/vibechitect_front_editor.png
+            adb pull /sdcard/vibechitect_front_editor.png vibechitect_front_editor.png
             adb shell am force-stop com.ohadapps.vibechitect
-            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen ai
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen side
             sleep 8
-            adb shell screencap -p /sdcard/vibechitect_ai.png
-            adb pull /sdcard/vibechitect_ai.png vibechitect_ai.png
+            adb shell screencap -p /sdcard/vibechitect_side_editor.png
+            adb pull /sdcard/vibechitect_side_editor.png vibechitect_side_editor.png
+            adb shell am force-stop com.ohadapps.vibechitect
+            adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen house
+            sleep 8
+            adb shell screencap -p /sdcard/vibechitect_house.png
+            adb pull /sdcard/vibechitect_house.png vibechitect_house.png
             adb shell am force-stop com.ohadapps.vibechitect
             adb shell am start -f 0x10008000 -n com.ohadapps.vibechitect/.MainActivity --ez demo true --es screen camera-top
             sleep 8
@@ -106,11 +106,11 @@ jobs:
             vibechitect_sketch.png
             vibechitect_dark.png
             vibechitect_empty.png
-            vibechitect_models.png
+            vibechitect_front_editor.png
+            vibechitect_side_editor.png
+            vibechitect_house.png
             vibechitect_settings.png
             vibechitect_export.png
-            vibechitect_render.png
-            vibechitect_ai.png
             vibechitect_camera_top.png
             vibechitect_camera_front.png
             vibechitect_camera_eye.png

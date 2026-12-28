@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -45,7 +46,14 @@ import com.ohadapps.vibechitect.core.Vec2
 import com.ohadapps.vibechitect.core.clampCamera
 import com.ohadapps.vibechitect.core.easeInOutCubic
 import com.ohadapps.vibechitect.core.lerpCamera
+import com.ohadapps.vibechitect.core.Vec3
+import com.ohadapps.vibechitect.core.faceNormal
+import com.ohadapps.vibechitect.core.groundShadow
+import com.ohadapps.vibechitect.core.isBackFace
+import com.ohadapps.vibechitect.core.perspectiveScale
 import com.ohadapps.vibechitect.core.projectPoint
+import com.ohadapps.vibechitect.core.sunShadeFactor
+import com.ohadapps.vibechitect.core.wallFaceRects
 import com.ohadapps.vibechitect.core.wallLength
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -165,14 +173,15 @@ fun ElevationCanvas(project: Project, palette: Palette, mode: ViewMode, modifier
     }
 }
 
-private data class P3(val x: Double, val y: Double, val z: Double)
-
 /**
- * Live 3D panel: extruded walls, roofs and stairs from the parametric
- * model, painter-sorted, with a real camera. Preset chips (Top, Front,
- * Side, Isometric, Corner, Eye-level) fly the camera smoothly to that
- * viewpoint; dragging orbits freely, pinch zooms, double-tap returns
- * to Isometric. Camera math lives in core/Camera.kt and is unit-tested.
+ * Live 3D panel with a small local rendering engine: sun lighting by
+ * face normal, cast ground shadows, real opening cut-outs with glass
+ * and door panels, floor slabs with thickness, solid stairs, furniture
+ * blocks, a pitched roof with fascia, backface culling, painter depth
+ * sorting and gentle perspective in the low camera presets. Preset
+ * chips fly the camera; dragging orbits, pinch zooms, double-tap
+ * returns to Isometric. All maths lives in core/Camera.kt and
+ * core/Render3D.kt and is unit-tested. No network, no key.
  */
 @Composable
 fun ThreeDCanvas(
@@ -215,7 +224,8 @@ fun ThreeDCanvas(
                                 CameraState(
                                     yawRad = camera.yawRad + pan.x * 0.008,
                                     pitchRad = camera.pitchRad + pan.y * 0.006,
-                                    zoom = camera.zoom * zoom
+                                    zoom = camera.zoom * zoom,
+                                    perspective = camera.perspective
                                 )
                             ),
                             null
@@ -227,114 +237,327 @@ fun ThreeDCanvas(
                 }
         ) {
             val walls = project.walls
+            // Sky first, even before anything is drawn.
+            drawRect(
+                Brush.verticalGradient(
+                    if (palette.dark) listOf(Color(0xFF0B1626), Color(0xFF16283F), palette.bg)
+                    else listOf(Color(0xFFDCEEFF), Color(0xFFF2F8FF), palette.bg)
+                )
+            )
             if (walls.isEmpty()) return@Canvas
-            val cx = walls.flatMap { listOf(it.a.x, it.b.x) }.average()
-            val cy = walls.flatMap { listOf(it.a.y, it.b.y) }.average()
-            val span = max(
-                walls.maxOf { max(it.a.x, it.b.x) } - walls.minOf { min(it.a.x, it.b.x) },
-                walls.maxOf { max(it.a.y, it.b.y) } - walls.minOf { min(it.a.y, it.b.y) }
-            ).coerceAtLeast(4.0)
-            val scale = (min(size.width, size.height) / (span * 1.9) * camera.zoom).toFloat()
-            // Eye-level sits lower in the frame; top view centres the plan.
-            val centerY = size.height * (0.62f - 0.14f * sin(camera.pitchRad).toFloat())
+
+            val minX = walls.minOf { min(it.a.x, it.b.x) }
+            val maxX = walls.maxOf { max(it.a.x, it.b.x) }
+            val minY = walls.minOf { min(it.a.y, it.b.y) }
+            val maxY = walls.maxOf { max(it.a.y, it.b.y) }
+            val cx = (minX + maxX) / 2
+            val cy = (minY + maxY) / 2
+            val totalHeight = project.floors.maxOfOrNull { it.elevationM + it.heightM } ?: 2.8
+            val span = max(maxX - minX, maxY - minY).coerceAtLeast(4.0)
+            val fitSpan = max(span, totalHeight * 1.35)
+            val scale = (min(size.width, size.height) / (fitSpan * 1.85) * camera.zoom).toFloat()
+            val centerY = size.height * (0.64f - 0.16f * sin(camera.pitchRad).toFloat())
             val center = Offset(size.width * 0.5f, centerY)
-            fun project3(p: P3): Offset {
+
+            fun depthOf(p: Vec3): Double =
+                projectPoint(camera, cx, cy, p.x, p.y, p.z).depth
+            fun project3(p: Vec3): Offset {
                 val q = projectPoint(camera, cx, cy, p.x, p.y, p.z)
-                return Offset(
-                    center.x + (q.x * scale).toFloat(),
-                    center.y + (q.y * scale).toFloat()
+                val k = scale * perspectiveScale(camera.perspective, q.depth, span).toFloat()
+                return Offset(center.x + (q.x * k).toFloat(), center.y + (q.y * k).toFloat())
+            }
+            fun pathOf(points: List<Vec3>): Path = Path().apply {
+                val first = project3(points.first()); moveTo(first.x, first.y)
+                points.drop(1).forEach { val o = project3(it); lineTo(o.x, o.y) }
+                close()
+            }
+            fun shade(base: Color, factor: Double): Color {
+                val f = factor.toFloat()
+                return Color(
+                    (base.red * f).coerceIn(0f, 1f),
+                    (base.green * f).coerceIn(0f, 1f),
+                    (base.blue * f).coerceIn(0f, 1f),
+                    base.alpha
                 )
             }
-            fun depth(p: P3): Double =
-                projectPoint(camera, cx, cy, p.x, p.y, p.z).depth
-            data class Face(val pts: List<P3>, val color: Color, val stroke: Boolean = true)
-            val faces = mutableListOf<Face>()
-            val backgroundFaces = mutableListOf<Face>()
-            fun shade(base: Color, f: Float) = Color(
-                (base.red * f).coerceIn(0f, 1f), (base.green * f).coerceIn(0f, 1f),
-                (base.blue * f).coerceIn(0f, 1f), base.alpha
-            )
 
-            // ground slab
-            val minX = walls.minOf { min(it.a.x, it.b.x) } - 1.5
-            val maxX = walls.maxOf { max(it.a.x, it.b.x) } + 1.5
-            val minY = walls.minOf { min(it.a.y, it.b.y) } - 1.5
-            val maxY = walls.maxOf { max(it.a.y, it.b.y) } + 1.5
-            backgroundFaces += Face(
-                listOf(
-                    P3(minX, minY, -0.05), P3(maxX, minY, -0.05),
-                    P3(maxX, maxY, -0.05), P3(minX, maxY, -0.05)
-                ), palette.gridMajor, stroke = false
+            data class Face(
+                val pts: List<Vec3>,
+                val color: Color,
+                val stroke: Boolean = true,
+                val cull: Boolean = true,
+                val bias: Double = 0.0
             )
+            val faces = mutableListOf<Face>()
+            val shadowFaces = mutableListOf<List<Vec3>>()
+
+            fun addFace(pts: List<Vec3>, base: Color, stroke: Boolean = true, bias: Double = 0.0) {
+                if (pts.size < 3) return
+                val normal = faceNormal(pts)
+                if (isBackFace(normal, camera)) return
+                faces += Face(pts, shade(base, sunShadeFactor(normal)), stroke, bias = bias)
+            }
+            fun addBox(
+                corners: List<Vec2>, baseZ: Double, height: Double, base: Color,
+                top: Boolean = true
+            ) {
+                // corners in order around the footprint
+                for (i in corners.indices) {
+                    val a = corners[i]
+                    val b = corners[(i + 1) % corners.size]
+                    addFace(
+                        listOf(
+                            Vec3(a.x, a.y, baseZ), Vec3(b.x, b.y, baseZ),
+                            Vec3(b.x, b.y, baseZ + height), Vec3(a.x, a.y, baseZ + height)
+                        ), base
+                    )
+                }
+                if (top) {
+                    addFace(corners.map { Vec3(it.x, it.y, baseZ + height) }, base)
+                }
+            }
+
+            // ---- Ground: lawn, pavement, grid ------------------------------
+            val lawn = if (palette.dark) Color(0xFF17301F) else Color(0xFFDCEBD2)
+            val pavement = if (palette.dark) Color(0xFF243145) else Color(0xFFE7E2D6)
+            val groundHalf = span * 1.15 + 4.0
+            val ground = listOf(
+                Vec3(cx - groundHalf, cy - groundHalf, -0.04),
+                Vec3(cx + groundHalf, cy - groundHalf, -0.04),
+                Vec3(cx + groundHalf, cy + groundHalf, -0.04),
+                Vec3(cx - groundHalf, cy + groundHalf, -0.04)
+            )
+            drawPath(pathOf(ground), lawn)
+            val pad = listOf(
+                Vec3(minX - 1.4, minY - 1.4, -0.01), Vec3(maxX + 1.4, minY - 1.4, -0.01),
+                Vec3(maxX + 1.4, maxY + 1.4, -0.01), Vec3(minX - 1.4, maxY + 1.4, -0.01)
+            )
+            drawPath(pathOf(pad), pavement)
+            drawPath(pathOf(pad), palette.wall.copy(alpha = 0.25f), style = Stroke(1.4f))
+            // Paving joints every metre on the pad.
+            var gx = kotlin.math.ceil(minX - 1.4)
+            while (gx <= maxX + 1.4) {
+                drawLine(
+                    palette.wall.copy(alpha = 0.10f),
+                    project3(Vec3(gx, minY - 1.4, 0.0)),
+                    project3(Vec3(gx, maxY + 1.4, 0.0)), 1f
+                )
+                gx += 1.0
+            }
+            var gy = kotlin.math.ceil(minY - 1.4)
+            while (gy <= maxY + 1.4) {
+                drawLine(
+                    palette.wall.copy(alpha = 0.10f),
+                    project3(Vec3(minX - 1.4, gy, 0.0)),
+                    project3(Vec3(maxX + 1.4, gy, 0.0)), 1f
+                )
+                gy += 1.0
+            }
+
+            // ---- Building ---------------------------------------------------
+            val wallBase = if (palette.dark) Color(0xFFC9D4E2) else Color(0xFFF4EFE6)
+            val partitionBase = if (palette.dark) Color(0xFF9FB2C8) else Color(0xFFE9E2D4)
+            val slabBase = if (palette.dark) Color(0xFF5B6B80) else Color(0xFFD8D2C4)
+            val roofBase = if (palette.dark) Color(0xFF8A5A44) else Color(0xFFB06A4A)
+            val glassBase = Color(0xFF7FC7E8)
 
             project.floors.sortedBy { it.level }.forEach { floor ->
                 val baseZ = floor.elevationM
-                // floor slab from room polygons
-                project.rooms.filter { it.floorId == floor.id }.forEach { room ->
-                    if (room.polygon.size >= 3) {
-                        backgroundFaces += Face(
-                            room.polygon.map { P3(it.x, it.y, baseZ + 0.02) },
-                            shade(palette.accentSoft, if (palette.dark) 1.4f else 0.96f),
-                            stroke = false
-                        )
+                // Floor slab with real thickness under the rooms.
+                val rooms = project.rooms.filter { it.floorId == floor.id && it.polygon.size >= 3 }
+                if (rooms.isNotEmpty()) {
+                    rooms.forEach { room ->
+                        addBox(room.polygon, baseZ - 0.16, 0.18, slabBase)
                     }
+                } else if (walls.any { it.floorId == floor.id }) {
+                    addBox(
+                        listOf(
+                            Vec2(minX, minY), Vec2(maxX, minY),
+                            Vec2(maxX, maxY), Vec2(minX, maxY)
+                        ),
+                        baseZ - 0.16, 0.18, slabBase
+                    )
                 }
+
                 walls.filter { it.floorId == floor.id }.forEach { wall ->
                     val len = wallLength(wall); if (len == 0.0) return@forEach
-                    val ux = (wall.b.x - wall.a.x) / len; val uy = (wall.b.y - wall.a.y) / len
-                    val nx = -uy * wall.thicknessM / 2; val ny = ux * wall.thicknessM / 2
-                    val a1 = P3(wall.a.x + nx, wall.a.y + ny, baseZ)
-                    val b1 = P3(wall.b.x + nx, wall.b.y + ny, baseZ)
-                    val b2 = P3(wall.b.x - nx, wall.b.y - ny, baseZ)
-                    val a2 = P3(wall.a.x - nx, wall.a.y - ny, baseZ)
+                    val ux = (wall.b.x - wall.a.x) / len
+                    val uy = (wall.b.y - wall.a.y) / len
+                    val nx = -uy
+                    val ny = ux
+                    val half = wall.thicknessM / 2
                     val h = wall.heightM
-                    fun up(p: P3) = P3(p.x, p.y, p.z + h)
-                    val sideShade = if (kotlin.math.abs(ux) > kotlin.math.abs(uy)) 0.92f else 1.05f
-                    faces += Face(listOf(a1, b1, up(b1), up(a1)), shade(palette.wallFill, sideShade))
-                    faces += Face(listOf(b2, a2, up(a2), up(b2)), shade(palette.wallFill, sideShade * 0.82f))
-                    faces += Face(listOf(a1, a2, up(a2), up(a1)), shade(palette.wallFill, 0.88f))
-                    faces += Face(listOf(b1, b2, up(b2), up(b1)), shade(palette.wallFill, 0.88f))
-                    faces += Face(listOf(up(a1), up(b1), up(b2), up(a2)), shade(palette.wallFill, 1.12f))
-                    // openings as colored panels slightly proud of both wall faces,
-                    // so doors/windows read from Front, Side and Corner alike
-                    project.openings.filter { it.wallId == wall.id }.forEach { o ->
-                        val color = if (o.type == OpeningType.DOOR) palette.door else palette.window
-                        for (side in listOf(1.15, -1.15)) {
-                            val o1 = P3(
-                                wall.a.x + ux * o.offsetM + nx * side,
-                                wall.a.y + uy * o.offsetM + ny * side, baseZ + o.sillM
+                    val openings = project.openings.filter { it.wallId == wall.id }
+                    val base = if (wall.typeId == "wt-part-100") partitionBase else wallBase
+                    fun at(along: Double, side: Double, z: Double) = Vec3(
+                        wall.a.x + ux * along + nx * side,
+                        wall.a.y + uy * along + ny * side,
+                        baseZ + z
+                    )
+                    // Both faces, segmented around real opening holes.
+                    for (sideSign in listOf(1.0, -1.0)) {
+                        val side = half * sideSign
+                        wallFaceRects(len, h, openings).forEach { rect ->
+                            val pts = listOf(
+                                at(rect.fromM, side, rect.bottomM),
+                                at(rect.toM, side, rect.bottomM),
+                                at(rect.toM, side, rect.topM),
+                                at(rect.fromM, side, rect.topM)
                             )
-                            val o2 = P3(
-                                wall.a.x + ux * (o.offsetM + o.widthM) + nx * side,
-                                wall.a.y + uy * (o.offsetM + o.widthM) + ny * side,
-                                baseZ + o.sillM
+                            val outward = Vec3(nx * sideSign, ny * sideSign, 0.0)
+                            addFace(
+                                if (faceNormal(pts).dot(outward) < 0) pts.reversed() else pts,
+                                base
                             )
+                        }
+                        // Reveal depth inside each hole, so it reads as a cut.
+                        openings.forEach { o ->
+                            val reveal = Color(0xFF8B93A1)
+                            addFace(
+                                listOf(
+                                    at(o.offsetM, side, o.sillM),
+                                    at(o.offsetM, 0.0, o.sillM),
+                                    at(o.offsetM, 0.0, o.sillM + o.heightM),
+                                    at(o.offsetM, side, o.sillM + o.heightM)
+                                ), reveal, stroke = false
+                            )
+                            addFace(
+                                listOf(
+                                    at(o.offsetM + o.widthM, 0.0, o.sillM),
+                                    at(o.offsetM + o.widthM, side, o.sillM),
+                                    at(o.offsetM + o.widthM, side, o.sillM + o.heightM),
+                                    at(o.offsetM + o.widthM, 0.0, o.sillM + o.heightM)
+                                ), reveal, stroke = false
+                            )
+                        }
+                    }
+                    // End caps and top.
+                    addFace(
+                        listOf(at(0.0, -half, 0.0), at(0.0, half, 0.0), at(0.0, half, h), at(0.0, -half, h)),
+                        base
+                    )
+                    addFace(
+                        listOf(at(len, half, 0.0), at(len, -half, 0.0), at(len, -half, h), at(len, half, h)),
+                        base
+                    )
+                    addFace(
+                        listOf(at(0.0, -half, h), at(len, -half, h), at(len, half, h), at(0.0, half, h)),
+                        shade(base, 1.05)
+                    )
+                    shadowFaces += groundShadow(
+                        listOf(at(0.0, -half, h), at(len, -half, h), at(len, half, h), at(0.0, half, h))
+                    )
+
+                    // Glass / door panel inside the hole, with frame + mullions.
+                    openings.forEach { o ->
+                        val panel = listOf(
+                            at(o.offsetM, 0.0, o.sillM),
+                            at(o.offsetM + o.widthM, 0.0, o.sillM),
+                            at(o.offsetM + o.widthM, 0.0, o.sillM + o.heightM),
+                            at(o.offsetM, 0.0, o.sillM + o.heightM)
+                        )
+                        if (o.type == OpeningType.WINDOW) {
+                            faces += Face(
+                                panel, glassBase.copy(alpha = 0.55f),
+                                stroke = false, cull = false, bias = -0.02
+                            )
+                            // Frame and cross mullions as thin raised faces.
+                            val frame = Color(0xFF475569)
+                            val t = 0.055
+                            fun bar(from: Double, to: Double, bottom: Double, top: Double) {
+                                faces += Face(
+                                    listOf(
+                                        at(from, 0.0, bottom), at(to, 0.0, bottom),
+                                        at(to, 0.0, top), at(from, 0.0, top)
+                                    ), frame, stroke = false, cull = false, bias = -0.03
+                                )
+                            }
+                            bar(o.offsetM, o.offsetM + o.widthM, o.sillM, o.sillM + t)
+                            bar(o.offsetM, o.offsetM + o.widthM, o.sillM + o.heightM - t, o.sillM + o.heightM)
+                            bar(o.offsetM, o.offsetM + t, o.sillM, o.sillM + o.heightM)
+                            bar(o.offsetM + o.widthM - t, o.offsetM + o.widthM, o.sillM, o.sillM + o.heightM)
+                            bar(
+                                o.offsetM + o.widthM / 2 - t / 2, o.offsetM + o.widthM / 2 + t / 2,
+                                o.sillM, o.sillM + o.heightM
+                            )
+                            bar(
+                                o.offsetM, o.offsetM + o.widthM,
+                                o.sillM + o.heightM / 2 - t / 2, o.sillM + o.heightM / 2 + t / 2
+                            )
+                        } else {
+                            val doorBase = if (palette.dark) Color(0xFF7C5A3E) else Color(0xFF9A6B45)
+                            faces += Face(panel, shade(doorBase, 0.95), cull = false, bias = -0.02)
+                            // Door leaf split + handle height line.
+                            val mid = o.offsetM + o.widthM / 2
                             faces += Face(
                                 listOf(
-                                    o1, o2, P3(o2.x, o2.y, o2.z + o.heightM),
-                                    P3(o1.x, o1.y, o1.z + o.heightM)
-                                ), color.copy(alpha = 0.9f)
+                                    at(mid - 0.02, 0.0, o.sillM), at(mid + 0.02, 0.0, o.sillM),
+                                    at(mid + 0.02, 0.0, o.sillM + o.heightM),
+                                    at(mid - 0.02, 0.0, o.sillM + o.heightM)
+                                ), shade(doorBase, 0.7), stroke = false, cull = false, bias = -0.03
                             )
                         }
                     }
                 }
-                // stairs as steps
+
+                // Solid stairs: tread + riser per step, along its direction.
                 project.stairs.filter { it.floorId == floor.id }.forEach { stair ->
-                    val steps = 12
+                    val steps = max(6, stair.risers)
+                    val rad = Math.toRadians(stair.directionDeg)
+                    val dirX = kotlin.math.cos(rad); val dirY = kotlin.math.sin(rad)
+                    val sideX = -dirY; val sideY = dirX
                     for (i in 0 until steps) {
-                        val y0 = stair.origin.y + stair.lengthM * i / steps
-                        val y1 = stair.origin.y + stair.lengthM * (i + 1) / steps
-                        val z = baseZ + floor.heightM * (i + 1) / steps
-                        faces += Face(
+                        val run0 = stair.lengthM * i / steps
+                        val run1 = stair.lengthM * (i + 1) / steps
+                        val zTop = baseZ + floor.heightM * (i + 1) / steps
+                        fun pt(run: Double, side: Double, z: Double) = Vec3(
+                            stair.origin.x + dirX * run + sideX * side,
+                            stair.origin.y + dirY * run + sideY * side,
+                            z
+                        )
+                        val stepBase = slabBase
+                        addFace(
                             listOf(
-                                P3(stair.origin.x, y0, z), P3(stair.origin.x + stair.widthM, y0, z),
-                                P3(stair.origin.x + stair.widthM, y1, z), P3(stair.origin.x, y1, z)
-                            ),
-                            shade(palette.accentSoft, 1.05f)
+                                pt(run0, 0.0, zTop), pt(run1, 0.0, zTop),
+                                pt(run1, stair.widthM, zTop), pt(run0, stair.widthM, zTop)
+                            ), stepBase
+                        )
+                        addFace(
+                            listOf(
+                                pt(run0, 0.0, zTop - floor.heightM / steps),
+                                pt(run0, stair.widthM, zTop - floor.heightM / steps),
+                                pt(run0, stair.widthM, zTop), pt(run0, 0.0, zTop)
+                            ), shade(stepBase, 0.82)
+                        )
+                        addFace(
+                            listOf(
+                                pt(run0, stair.widthM, baseZ), pt(run1, stair.widthM, baseZ),
+                                pt(run1, stair.widthM, zTop), pt(run0, stair.widthM, zTop)
+                            ), shade(stepBase, 0.9)
                         )
                     }
                 }
-                // roof
+
+                // Furniture / components as shaded blocks.
+                project.components.filter { it.floorId == floor.id }.forEach { inst ->
+                    val type = project.componentTypes.firstOrNull { it.id == inst.typeId }
+                        ?: return@forEach
+                    val rad = Math.toRadians(inst.rotationDeg)
+                    val cosR = kotlin.math.cos(rad); val sinR = kotlin.math.sin(rad)
+                    fun corner(dx: Double, dy: Double) = Vec2(
+                        inst.at.x + dx * cosR - dy * sinR,
+                        inst.at.y + dx * sinR + dy * cosR
+                    )
+                    val w = type.widthM / 2; val d = type.depthM / 2
+                    addBox(
+                        listOf(
+                            corner(-w, -d), corner(w, -d), corner(w, d), corner(-w, d)
+                        ),
+                        baseZ + 0.02, type.heightM, Color(type.colorArgb)
+                    )
+                }
+
+                // Roof with fascia thickness and a ridge.
                 project.roofs.filter { it.floorId == floor.id }.forEach { roof ->
                     val fWalls = walls.filter { it.floorId == floor.id }.ifEmpty { walls }
                     val rMinX = fWalls.minOf { min(it.a.x, it.b.x) } - roof.overhangM
@@ -343,54 +566,123 @@ fun ThreeDCanvas(
                     val rMaxY = fWalls.maxOf { max(it.a.y, it.b.y) } + roof.overhangM
                     val topZ = baseZ + floor.heightM
                     if (roof.type == RoofType.FLAT) {
-                        faces += Face(
+                        addBox(
                             listOf(
-                                P3(rMinX, rMinY, topZ + 0.18), P3(rMaxX, rMinY, topZ + 0.18),
-                                P3(rMaxX, rMaxY, topZ + 0.18), P3(rMinX, rMaxY, topZ + 0.18)
+                                Vec2(rMinX, rMinY), Vec2(rMaxX, rMinY),
+                                Vec2(rMaxX, rMaxY), Vec2(rMinX, rMaxY)
                             ),
-                            shade(palette.wallFill, 1.08f)
+                            topZ, 0.22, roofBase
+                        )
+                        shadowFaces += groundShadow(
+                            listOf(
+                                Vec3(rMinX, rMinY, topZ + 0.22), Vec3(rMaxX, rMinY, topZ + 0.22),
+                                Vec3(rMaxX, rMaxY, topZ + 0.22), Vec3(rMinX, rMaxY, topZ + 0.22)
+                            )
                         )
                     } else {
-                        val ridgeZ = topZ + kotlin.math.tan(Math.toRadians(roof.pitchDeg)) * (rMaxY - rMinY) / 2
+                        val ridgeZ = topZ +
+                            kotlin.math.tan(Math.toRadians(roof.pitchDeg)) * (rMaxY - rMinY) / 2
                         val midY = (rMinY + rMaxY) / 2
-                        faces += Face(
+                        val fascia = 0.16
+                        // South and north slopes.
+                        addFace(
                             listOf(
-                                P3(rMinX, rMinY, topZ), P3(rMaxX, rMinY, topZ),
-                                P3(rMaxX, midY, ridgeZ), P3(rMinX, midY, ridgeZ)
-                            ), shade(palette.accent, 0.75f)
+                                Vec3(rMinX, rMinY, topZ), Vec3(rMaxX, rMinY, topZ),
+                                Vec3(rMaxX, midY, ridgeZ), Vec3(rMinX, midY, ridgeZ)
+                            ), roofBase
                         )
-                        faces += Face(
+                        addFace(
                             listOf(
-                                P3(rMaxX, rMaxY, topZ), P3(rMinX, rMaxY, topZ),
-                                P3(rMinX, midY, ridgeZ), P3(rMaxX, midY, ridgeZ)
-                            ), shade(palette.accent, 0.95f)
+                                Vec3(rMaxX, rMaxY, topZ), Vec3(rMinX, rMaxY, topZ),
+                                Vec3(rMinX, midY, ridgeZ), Vec3(rMaxX, midY, ridgeZ)
+                            ), roofBase
                         )
-                        faces += Face(
-                            listOf(P3(rMinX, rMinY, topZ), P3(rMinX, midY, ridgeZ), P3(rMinX, rMaxY, topZ)),
-                            shade(palette.wallFill, 0.9f)
+                        // Gable ends.
+                        addFace(
+                            listOf(
+                                Vec3(rMinX, rMinY, topZ), Vec3(rMinX, midY, ridgeZ),
+                                Vec3(rMinX, rMaxY, topZ)
+                            ), wallBase
                         )
-                        faces += Face(
-                            listOf(P3(rMaxX, rMaxY, topZ), P3(rMaxX, midY, ridgeZ), P3(rMaxX, rMinY, topZ)),
-                            shade(palette.wallFill, 0.9f)
+                        addFace(
+                            listOf(
+                                Vec3(rMaxX, rMaxY, topZ), Vec3(rMaxX, midY, ridgeZ),
+                                Vec3(rMaxX, rMinY, topZ)
+                            ), wallBase
+                        )
+                        // Fascia boards under the eaves.
+                        addFace(
+                            listOf(
+                                Vec3(rMinX, rMinY, topZ - fascia), Vec3(rMaxX, rMinY, topZ - fascia),
+                                Vec3(rMaxX, rMinY, topZ), Vec3(rMinX, rMinY, topZ)
+                            ), shade(roofBase, 0.75)
+                        )
+                        addFace(
+                            listOf(
+                                Vec3(rMaxX, rMaxY, topZ - fascia), Vec3(rMinX, rMaxY, topZ - fascia),
+                                Vec3(rMinX, rMaxY, topZ), Vec3(rMaxX, rMaxY, topZ)
+                            ), shade(roofBase, 0.75)
+                        )
+                        shadowFaces += groundShadow(
+                            listOf(
+                                Vec3(rMinX, rMinY, topZ), Vec3(rMaxX, rMinY, topZ),
+                                Vec3(rMaxX, midY, ridgeZ), Vec3(rMinX, midY, ridgeZ)
+                            )
+                        )
+                        shadowFaces += groundShadow(
+                            listOf(
+                                Vec3(rMaxX, rMaxY, topZ), Vec3(rMinX, rMaxY, topZ),
+                                Vec3(rMinX, midY, ridgeZ), Vec3(rMaxX, midY, ridgeZ)
+                            )
                         )
                     }
                 }
             }
 
-            // Painter: ground/floor slabs first, then farthest faces first.
-            (backgroundFaces + faces.sortedByDescending { f ->
-                f.pts.map { depth(it) }.average()
-            }).forEach { face ->
-                val path = Path().apply {
-                    val first = project3(face.pts.first()); moveTo(first.x, first.y)
-                    face.pts.drop(1).forEach { val o = project3(it); lineTo(o.x, o.y) }
-                    close()
-                }
+            // Cast shadows on the ground, under the building.
+            shadowFaces.forEach { shadow ->
+                drawPath(pathOf(shadow), Color.Black.copy(alpha = if (palette.dark) 0.30f else 0.16f))
+            }
+
+            // Painter: farthest faces first.
+            faces.sortedByDescending { face ->
+                face.pts.map { depthOf(it) }.average() + face.bias
+            }.forEach { face ->
+                val path = pathOf(face.pts)
                 drawPath(path, face.color)
                 if (face.stroke) {
-                    drawPath(path, palette.wall.copy(alpha = 0.55f), style = Stroke(1.4f))
+                    drawPath(
+                        path, palette.wall.copy(alpha = 0.35f),
+                        style = Stroke(1.1f)
+                    )
                 }
             }
+
+            // A few simple trees so the house sits in a place, not a void.
+            val treeSpots = listOf(
+                Vec3(minX - 2.6, minY - 1.8, 0.0),
+                Vec3(maxX + 2.8, minY - 1.2, 0.0),
+                Vec3(maxX + 2.4, maxY + 2.2, 0.0)
+            )
+            treeSpots.sortedByDescending { depthOf(it) }.forEach { spot ->
+                val base = project3(spot)
+                val top = project3(Vec3(spot.x, spot.y, 2.6))
+                val k = scale * perspectiveScale(
+                    camera.perspective, depthOf(spot), span
+                ).toFloat()
+                drawLine(Color(0xFF7A5A3E), base, top, strokeWidth = max(3f, 0.14f * k))
+                val leaf = if (palette.dark) Color(0xFF2E6B3E) else Color(0xFF5FA85C)
+                drawCircle(leaf.copy(alpha = 0.92f), 0.95f * k, Offset(top.x, top.y - 0.55f * k))
+                drawCircle(
+                    shade(leaf, 1.15).copy(alpha = 0.92f), 0.68f * k,
+                    Offset(top.x - 0.45f * k, top.y - 0.15f * k)
+                )
+                drawCircle(
+                    shade(leaf, 0.88).copy(alpha = 0.92f), 0.62f * k,
+                    Offset(top.x + 0.48f * k, top.y - 0.2f * k)
+                )
+            }
+
             drawContext.canvas.nativeCanvas.apply {
                 val paint = android.graphics.Paint().apply {
                     color = android.graphics.Color.argb(
@@ -400,8 +692,11 @@ fun ThreeDCanvas(
                     textSize = 24f; isAntiAlias = true
                 }
                 val viewName = selectedPreset?.label ?: "Free orbit"
+                val floorsText = if (project.floors.size > 1) {
+                    " · ${project.floors.size} floors"
+                } else ""
                 drawText(
-                    "$viewName · drag · pinch zoom · double-tap resets",
+                    "$viewName$floorsText · drag · pinch zoom · double-tap resets",
                     24f, size.height - 22f, paint
                 )
             }

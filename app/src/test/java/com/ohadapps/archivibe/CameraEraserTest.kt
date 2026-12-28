@@ -1,13 +1,5 @@
 package com.ohadapps.vibechitect
 
-import com.ohadapps.vibechitect.ai.RENDER_MODELS
-import com.ohadapps.vibechitect.ai.isRetiredImageModel
-import com.ohadapps.vibechitect.ai.renderFallbackOrder
-import com.ohadapps.vibechitect.ai.renderRequestBody
-import com.ohadapps.vibechitect.ai.RenderContentFilteredException
-import com.ohadapps.vibechitect.ai.parseRenderResponse
-import com.ohadapps.vibechitect.ai.renderSwitchNotice
-import com.ohadapps.vibechitect.ai.truncateRenderPrompt
 import com.ohadapps.vibechitect.core.CameraPreset
 import com.ohadapps.vibechitect.core.CameraState
 import com.ohadapps.vibechitect.core.EraserSize
@@ -30,10 +22,10 @@ import kotlin.math.PI
 import kotlin.math.abs
 
 /**
- * Camera presets, partial eraser and Render model retirement handling.
+ * Camera presets and partial eraser.
  * All pure JVM: no Android, no network.
  */
-class CameraEraserRenderTest {
+class CameraEraserTest {
 
     // ---- Camera presets ---------------------------------------------------
 
@@ -220,60 +212,5 @@ class CameraEraserRenderTest {
         assertEquals(diameters.sorted(), diameters)
         // Finest cut must beat the engine's 0.45 m healing tolerance.
         assertTrue(EraserSize.FINE.diameterM > 0.45)
-    }
-
-    // ---- Render models / HTTP 410 -----------------------------------------
-
-    @Test
-    fun renderModelsAreOnlyLiveOnesKleinFirst() {
-        assertEquals("black-forest-labs/flux.2-klein-4b", RENDER_MODELS.first().id)
-        assertTrue(RENDER_MODELS.none { it.id.contains("flux.1") })
-        assertTrue(RENDER_MODELS.none { it.id.contains("flux.3") })
-        // Klein endpoint limits: steps <= 4, cfg_scale <= 1, no seed.
-        val klein = RENDER_MODELS.first()
-        assertTrue(klein.steps <= 4 && klein.cfgScale <= 1.0)
-        val body = renderRequestBody(klein, "a house")
-        assertFalse("seed is rejected by klein (422)", body.has("seed"))
-        assertEquals(4, body.getInt("steps"))
-        assertEquals(1.0, body.getDouble("cfg_scale"), 1e-9)
-        assertTrue(body.getInt("width") in 768..1344)
-    }
-
-    @Test
-    fun retiredModelSwitchesVisiblyToNextAvailable() {
-        assertTrue(isRetiredImageModel(410))
-        assertTrue(isRetiredImageModel(404))
-        assertFalse(isRetiredImageModel(429))
-        assertFalse(isRetiredImageModel(500))
-        val order = renderFallbackOrder(RENDER_MODELS.last())
-        assertEquals(RENDER_MODELS.last(), order.first())
-        assertEquals(RENDER_MODELS.first(), order[1])
-        val notice = renderSwitchNotice(RENDER_MODELS.last(), RENDER_MODELS.first(), 410)
-        assertTrue(notice.contains("410"))
-        assertTrue(notice.contains(RENDER_MODELS.first().label))
-        assertTrue(notice.contains("retired", ignoreCase = true))
-    }
-
-    @Test
-    fun kleinPromptIsTrimmedUnderIts800CharCap() {
-        val long = "A modern house. ".repeat(80) // 1280 chars
-        val trimmed = truncateRenderPrompt(long, RENDER_MODELS.first().maxPromptChars)
-        assertTrue(trimmed.length <= 780)
-        assertTrue(trimmed.endsWith("."))
-        assertEquals("short", truncateRenderPrompt("short", 780))
-        val body = renderRequestBody(RENDER_MODELS.first(), long)
-        assertTrue(body.getString("prompt").length <= 780)
-    }
-
-    @Test
-    fun contentFilteredPlaceholderIsNotAnImage() {
-        val json = "{\"artifacts\":[{\"base64\":\"AAAA\"," +
-            "\"finishReason\":\"CONTENT_FILTERED\"}]}"
-        try {
-            parseRenderResponse(json)
-            org.junit.Assert.fail("filtered placeholder must throw")
-        } catch (expected: RenderContentFilteredException) {
-            // honest failure, black placeholder never shown as a render
-        }
     }
 }

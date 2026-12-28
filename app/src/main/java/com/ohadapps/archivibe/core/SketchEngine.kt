@@ -15,8 +15,8 @@ import kotlin.math.sin
  *
  * The user draws freehand strokes (S Pen or finger) on a grid, in plan
  * metres. This engine turns those strokes into the same parametric
- * [Project] the rest of the app (merge, dimensions, quantities, export,
- * AI actions) already understands, instantly and on-device:
+ * [Project] the rest of the app (merge, dimensions, quantities and
+ * export) already understands, instantly and on-device:
  *
  * 1. each stroke is simplified (Ramer–Douglas–Peucker) and near-axis
  *    segments are orthogonalised;
@@ -30,15 +30,18 @@ import kotlin.math.sin
  * 6. walls bounding one room become external typed walls, walls shared by
  *    two rooms become partitions.
  *
- * No network, no API key, no waiting: the live plan + 3D preview update
- * while the pen is still moving. The NVIDIA model only *improves* the
- * interpretation afterwards, with preview + approval.
+ * No network and no key: the live plan + 3D preview update while the
+ * pen is still moving.
  *
  * Pure Kotlin so it is unit-tested on the JVM.
  */
 
-/** One freehand stroke, points in plan metres (x east, y north). */
-data class SketchStroke(val points: List<Vec2>)
+/**
+ * One freehand stroke, points in plan metres (x east, y north).
+ * [floorId] says which storey it belongs to; null means the active
+ * floor, for projects saved before multi-floor sketching.
+ */
+data class SketchStroke(val points: List<Vec2>, val floorId: String? = null)
 
 /** Result of interpreting a sketch: the rebuilt project plus a summary. */
 data class SketchResult(
@@ -71,9 +74,12 @@ fun interpretSketch(
     gridM: Double = SKETCH_GRID_M
 ): SketchResult {
     val floorId = base.activeFloorId
+    val floorHeightM = base.floors.firstOrNull { it.id == floorId }?.heightM ?: 2.8
     val notes = mutableListOf<String>()
 
-    var segments = strokes.flatMap { strokeSegments(it) }
+    var segments = strokes
+        .filter { it.floorId == null || it.floorId == floorId }
+        .flatMap { strokeSegments(it) }
     segments = segments.map { orthogonalise(it) }
     segments = segments.map { Seg(snapToGrid(it.a, gridM), snapToGrid(it.b, gridM)) }
     segments = clusterEndpoints(segments)
@@ -128,15 +134,15 @@ fun interpretSketch(
         when {
             touching >= 2 -> Wall(
                 id = sketchId("wall"), floorId = floorId, a = seg.a, b = seg.b,
-                thicknessM = 0.10, typeId = "wt-part-100"
+                thicknessM = 0.10, heightM = floorHeightM, typeId = "wt-part-100"
             )
             touching == 1 -> Wall(
                 id = sketchId("wall"), floorId = floorId, a = seg.a, b = seg.b,
-                thicknessM = 0.30, typeId = "wt-ext-300"
+                thicknessM = 0.30, heightM = floorHeightM, typeId = "wt-ext-300"
             )
             else -> Wall(
                 id = sketchId("wall"), floorId = floorId, a = seg.a, b = seg.b,
-                thicknessM = 0.15, typeId = null
+                thicknessM = 0.15, heightM = floorHeightM, typeId = null
             )
         }
     }
@@ -236,10 +242,9 @@ fun interpretSketch(
     return SketchResult(project, newRooms.size, newWalls.size, area, notes)
 }
 
-/** Strokes that reproduce [project]'s active-floor walls (migration / undo seed). */
+/** Strokes that reproduce every floor's walls (migration / undo seed). */
 fun strokesFromProject(project: Project): List<SketchStroke> =
-    project.walls.filter { it.floorId == project.activeFloorId }
-        .map { SketchStroke(listOf(it.a, it.b)) }
+    project.walls.map { SketchStroke(listOf(it.a, it.b), it.floorId) }
 
 /** Demo sketch: two rooms sharing a wall, with a door tick — used by screenshots. */
 fun demoStrokes(): List<SketchStroke> {
@@ -574,7 +579,7 @@ private fun wallOnSameLine(a: Wall, b: Wall): Boolean {
     return max(min(t1, t2), 0.0) < min(max(t1, t2), wallLength(a))
 }
 
-/** Direction helper kept for render/AI summaries. */
+/** Compass direction of a plan vector. */
 internal fun compassOf(dx: Double, dy: Double): String {
     val deg = (Math.toDegrees(atan2(dy, dx)) + 360.0) % 360.0
     return when {

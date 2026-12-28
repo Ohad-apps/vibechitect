@@ -34,47 +34,34 @@ while the pen is still moving.
   orthogonalised, snapped to the 0.5 m grid, clustered at corners, split
   at T-junctions, and rooms are found as faces of the wall graph
   (L-shapes and shared walls included). All on-device, instantly, with
-  **no API key and no waiting**.
-- **✦ Improve (NVIDIA)** — with your own NVIDIA key, Improve sends a
-  **structured spatial description** of the sketch and local model:
-  an XY coordinate graph (origin, +x east, +y north), every wall, room
-  and opening positioned in XY with dimensions and compass sides, plus
-  the current 3D camera (eye position, bearing, elevation, projection,
-  visible facades, screen left/right in XY) so view-relative commands
-  work from any angle. No image reading is required, so **any model
-  you pick in Settings works** (default Nemotron 3.5 Super VL). The
-  sketch image is attached only for verified vision models; if such a
-  model rejects it, Improve retries text-only and tells you. It
-  suggests doors, windows and missing walls; you see a preview and
-  approve or reject. Nothing applies silently, and sketching never
-  blocks on the model.
-- **Render (AI illustration)** — a detailed prompt is built from the
-  parametric model (footprint, room sizes, materials, openings, roof,
-  style, view, light) and sent to an NVIDIA **FLUX** image model with
-  your key: **FLUX.2-klein-4b** (default, fast) or
-  **FLUX.3-image-klein** (quality) — the only image models verified
-  live on the account. FLUX.1-dev/schnell reached end of life on
-  2026-12-06 (HTTP 410) and are no longer offered; if a chosen model
-  is retired later, Render switches to the other live model and tells
-  you, never silently. Save or share the image. It is labelled in the
-  app for what it is: an AI illustration from a prompt, **not a
-  physically accurate render**. No key or model down? You get an
-  honest message and the ready-made prompt to copy anywhere.
-  Note: since 2026-12-19 NVIDIA's safety filter on both klein models
-  has been false-flagging harmless prompts (`CONTENT_FILTERED` black
-  placeholder, a known NVIDIA-side issue). The app detects that,
-  tries the other model visibly, and explains instead of showing a
-  black image. Re-check availability anytime with the
-  *Render model probe* workflow (`scripts/probe_render_models.py`).
+  **no key, no internet and no waiting**.
+- **Camera directions in the editor** — **Plan** draws walls along the
+  length and width of the house; **Front** draws along the length with
+  height vertical; **Side** draws along the width with height vertical.
+  In Front/Side the height band you draw in is the floor, so drawing
+  higher builds the next storey, and the top edge you draw sets that
+  storey's height. Floor chips switch storeys, **+ Floor** adds one,
+  **Copy up** duplicates the current floor as the next storey. The plan
+  ghosts the floor below so storeys align.
+- **Starter houses** — **⌂ House** loads a designed house from zero
+  (Studio, Family house, or Two floors with stairs), generated locally
+  with named rooms, doors, windows, furniture and a pitched roof, then
+  edited with the same one tool.
+- **Local 3D engine** — sun lighting by face normal, cast ground
+  shadows, real opening cut-outs with glass, frames and door panels,
+  floor slabs with thickness, solid stairs, furniture blocks, roof
+  fascia and ridge, backface culling and gentle perspective in the low
+  camera presets. All on-device.
+- **No external AI** — there is no account, no key, no model picker and
+  no internet permission. Everything above runs on the tablet.
 - **Export** — PDF sheet (scaled 1:50/1:100, title block, quantities),
   PNG, SVG, DXF (layered), IFC4 (walls, spaces, openings), glTF, and a
   `.vibechitect` project file.
 
-Minimal buttons only: **Undo · Clear · ✦ Improve · Render · Export ·
-⚙ Settings**, plus the Sketch/Erase thickness control on the canvas
-and the camera preset chips on the 3D panel. Model choice with life checks and speed test lives in
-Settings, exactly as before — no silent fallback, a failed model shows
-its reason.
+Minimal buttons only: **Undo · Clear floor · ⌂ House · Export ·
+⚙ Settings**, plus the Plan/Front/Side and floor chips above the
+canvas, the Sketch/Erase thickness control on the canvas, and the
+camera preset chips on the 3D panel. Settings is just the theme.
 
 ## Under the hood
 
@@ -84,28 +71,27 @@ associative dimensions, datum grids, quantities and schedules, component
 library, hosted door/window openings, floors, roofs and stairs. The
 sketch engine rebuilds walls/rooms into that same model, preserving room
 names, openings and dimension anchors when geometry still matches, so
-exports and AI actions keep working on a real parametric building.
+exports keep working on a real parametric building.
 
-Out of scope by design: photo import, camera capture, extra AI models
-beyond the BYOK NVIDIA picker.
+Out of scope by design: photo import, camera capture, external AI.
+An AI connection may return later; today the app is fully local.
 
 ## User guide
 
-**[Read the User Guide (PDF)](docs/vibechitect-user-guide.pdf)** —
-sketching, the live panel, Improve, Render, models and life checks,
-export, and troubleshooting, with real screenshots.
-**[What's new: camera presets, partial eraser, Render fix](docs/user-guide.md)**
-covers the latest additions in text form.
+**[What's new: editor views, floors, starter houses, local 3D](docs/user-guide.md)**
+covers the latest additions in text form. The illustrated PDF guide
+predates the removal of the external AI connection.
 
 ## Build
 
 GitHub Actions builds the APK on every push to `main`, runs the unit
-tests (core model, sketch engine, camera presets, partial eraser,
-render prompt/models, snap/inference, unit parser, dimensions,
-quantities, sheets, DXF/IFC), publishes a Release asset + Actions
-artifact, and captures landscape emulator screenshots (sketch + live
-build, dark, empty, models, settings, export, render, AI preview,
-camera Top/Front/Eye-level, eraser).
+tests (core model, sketch engine, editor views and floors, starter
+houses, 3D lighting/shadows/openings, camera presets, partial eraser,
+snap/inference, unit parser, dimensions, quantities, sheets, DXF/IFC),
+publishes a Release asset + Actions artifact, and captures landscape
+emulator screenshots (sketch + live build, dark, empty, Front editor,
+Side editor, starter houses, settings, export, camera
+Top/Front/Eye-level, eraser).
 
 ## Licence
 

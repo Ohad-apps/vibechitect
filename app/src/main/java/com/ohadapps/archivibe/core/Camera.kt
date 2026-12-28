@@ -18,7 +18,13 @@ import kotlin.math.sin
  * The projection is a true orthographic camera (no mirroring): in Top
  * view north is up and east is right, exactly like the clean plan.
  */
-data class CameraState(val yawRad: Double, val pitchRad: Double, val zoom: Double)
+data class CameraState(
+    val yawRad: Double,
+    val pitchRad: Double,
+    val zoom: Double,
+    /** 0 = orthographic; eye-level views use a gentle perspective. */
+    val perspective: Double = 0.0
+)
 
 const val CAMERA_MIN_PITCH_RAD = 0.02
 const val CAMERA_MAX_PITCH_RAD = 1.55
@@ -30,19 +36,21 @@ enum class CameraPreset(
     val label: String,
     val yawDeg: Double,
     val pitchDeg: Double,
-    val zoom: Double
+    val zoom: Double,
+    val perspective: Double = 0.0
 ) {
     TOP("Top", yawDeg = 0.0, pitchDeg = 88.5, zoom = 1.45),
-    FRONT("Front", yawDeg = 0.0, pitchDeg = 10.0, zoom = 1.4),
-    SIDE("Side", yawDeg = -90.0, pitchDeg = 10.0, zoom = 1.4),
-    ISOMETRIC("Isometric", yawDeg = -45.0, pitchDeg = 35.3, zoom = 1.0),
-    CORNER("Corner", yawDeg = -28.0, pitchDeg = 18.0, zoom = 1.45),
-    EYE_LEVEL("Eye-level", yawDeg = -15.0, pitchDeg = 4.0, zoom = 1.5);
+    FRONT("Front", yawDeg = 0.0, pitchDeg = 10.0, zoom = 1.4, perspective = 0.10),
+    SIDE("Side", yawDeg = -90.0, pitchDeg = 10.0, zoom = 1.4, perspective = 0.10),
+    ISOMETRIC("Isometric", yawDeg = -45.0, pitchDeg = 35.3, zoom = 1.0, perspective = 0.16),
+    CORNER("Corner", yawDeg = -28.0, pitchDeg = 18.0, zoom = 1.45, perspective = 0.42),
+    EYE_LEVEL("Eye-level", yawDeg = -15.0, pitchDeg = 4.0, zoom = 1.5, perspective = 0.55);
 
     fun state(): CameraState = CameraState(
         yawRad = Math.toRadians(yawDeg),
         pitchRad = Math.toRadians(pitchDeg),
-        zoom = zoom
+        zoom = zoom,
+        perspective = perspective
     )
 }
 
@@ -52,7 +60,8 @@ val DEFAULT_CAMERA: CameraState = CameraPreset.ISOMETRIC.state()
 fun clampCamera(camera: CameraState): CameraState = CameraState(
     yawRad = camera.yawRad,
     pitchRad = camera.pitchRad.coerceIn(CAMERA_MIN_PITCH_RAD, CAMERA_MAX_PITCH_RAD),
-    zoom = camera.zoom.coerceIn(CAMERA_MIN_ZOOM, CAMERA_MAX_ZOOM)
+    zoom = camera.zoom.coerceIn(CAMERA_MIN_ZOOM, CAMERA_MAX_ZOOM),
+    perspective = camera.perspective.coerceIn(0.0, 0.8)
 )
 
 /**
@@ -74,7 +83,8 @@ fun lerpCamera(from: CameraState, to: CameraState, t: Double): CameraState {
         CameraState(
             yawRad = from.yawRad + shortestYawDelta(from.yawRad, to.yawRad) * k,
             pitchRad = from.pitchRad + (to.pitchRad - from.pitchRad) * k,
-            zoom = from.zoom + (to.zoom - from.zoom) * k
+            zoom = from.zoom + (to.zoom - from.zoom) * k,
+            perspective = from.perspective + (to.perspective - from.perspective) * k
         )
     )
 }

@@ -1,11 +1,5 @@
 package com.ohadapps.vibechitect
 
-import com.ohadapps.vibechitect.ai.ActionLog
-import com.ohadapps.vibechitect.ai.Actor
-import com.ohadapps.vibechitect.ai.applyAiActions
-import com.ohadapps.vibechitect.ai.describeWorld
-import com.ohadapps.vibechitect.ai.localParseCommand
-import com.ohadapps.vibechitect.ai.resolveCompassWall
 import com.ohadapps.vibechitect.core.Room
 import com.ohadapps.vibechitect.core.Vec2
 import com.ohadapps.vibechitect.core.addRoomRect
@@ -75,51 +69,6 @@ class CadWorldTest {
         assertTrue(autoMergeHiddenWallIds(p, p.activeFloorId).isEmpty())
     }
 
-    @Test fun compassWallResolution() {
-        val p = demoProject()
-        val north = resolveCompassWall(p, "Room 1", "north")
-        assertEquals("wall-room1-top", north.id)
-        val east = resolveCompassWall(p, "room1", "east")
-        assertEquals("wall-shared", east.id)
-        try {
-            resolveCompassWall(p, "Room 9", "north")
-            fail("expected rejection")
-        } catch (e: IllegalArgumentException) {
-            assertTrue(e.message!!.contains("Room 1"))
-        }
-    }
-
-    @Test fun localParseCompassHebrewAndEnglish() {
-        val p = demoProject()
-        val en = localParseCommand("add a window on the north wall of room 1", p)!!
-        assertEquals("add_window", en.first().action)
-        assertEquals("north", en.first().text["direction"])
-        val he = localParseCommand("הוסף חלון בקיר הצפוני של חדר 1", p)!!
-        assertEquals("north", he.first().text["direction"])
-        val applied = applyAiActions(p, en)
-        assertTrue(applied.isSuccess)
-        assertTrue(applied.getOrThrow().openings.any { it.wallId == "wall-room1-top" })
-    }
-
-    @Test fun localParseMergeAndAiMerge() {
-        val p = demoProject()
-        val actions = localParseCommand("merge room 1 and room 2", p)!!
-        assertEquals("merge_rooms", actions.first().action)
-        val merged = applyAiActions(p, actions).getOrThrow()
-        assertEquals(1, merged.rooms.size)
-    }
-
-    @Test fun worldSummaryHasCompassIdsAndLog() {
-        val log = ActionLog()
-        log.record(Actor.USER, "Room 3x3m")
-        log.record(Actor.AGENT, "Proposed window")
-        val world = describeWorld(demoProject(), log,
-            listOf(Vec2(2.0, 4.0), Vec2(8.0, 6.0)))
-        assertTrue(world.contains("north: wall id=wall-room1-top"))
-        assertTrue(world.contains("RECENT ACTIONS"))
-        assertTrue(world.contains("[user] Room 3x3m"))
-        assertTrue(world.contains("VIBE SKETCH MARKED REGION"))
-    }
 
     @Test fun cadOpsSplitOffsetAlignSnap() {
         var p = demoProject()
